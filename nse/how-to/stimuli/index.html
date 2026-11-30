@@ -820,6 +820,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#packet-shapes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Packet shapes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#probe-ids-and-the-5-tuple" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1021,6 +1032,34 @@
     
   
     Observing Outside the Sandbox
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packet-shapes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Shapes and Classification
   
 
     
@@ -1604,6 +1643,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#packet-shapes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Packet shapes
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#probe-ids-and-the-5-tuple" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1828,6 +1878,10 @@ IPv6) follows from it.</p>
   ping socket instead, which works without the capability only for groups in
   <code>net.ipv4.ping_group_range</code>.</li>
 </ul>
+<h3 id="packet-shapes">Packet shapes</h3>
+<p>Fragments, IPv6 extension headers, odd TCP flags and other IP protocols are
+built whole and sent through a raw socket, as the same identity: see
+<a href="../packet-shapes/">Packet Shapes</a>.</p>
 <h3 id="probe-ids-and-the-5-tuple">Probe IDs and the 5-tuple</h3>
 <p>Every run gets a new probe ID (24 hex digits) carried in the packet itself: in
 the payload for UDP, TCP and ICMP, in the query name
@@ -1836,6 +1890,10 @@ connection ID for QUIC. A bare SYN has no payload, so it binds a distinct
 source port from its own counter, and that port identifies it. The result
 records the source address and port (<code>source</code>) the kernel chose, for every
 kind that has one.</p>
+<p>The port only identifies a packet that carries no probe ID. A packet that
+carries another probe's ID never matches by its port, since ephemeral ports
+are reused: by later probes, or by an earlier stream in the same capture.
+Receipts follow the same rule.</p>
 <p>This is what lets a capture or a receiver say "this packet is that probe"
 rather than "a packet like it went by".</p>
 <hr />

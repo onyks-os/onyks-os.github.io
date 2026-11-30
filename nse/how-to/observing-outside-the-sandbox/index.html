@@ -18,7 +18,7 @@
         <link rel="prev" href="../tracing-local-traffic/">
       
       
-        <link rel="next" href="../custom-packets/">
+        <link rel="next" href="../packet-shapes/">
       
       
         
@@ -956,6 +956,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1. A stream that runs anywhere">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-stream-its-machine-ended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A stream its machine ended
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1012,6 +1029,34 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../packet-shapes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Shapes and Classification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -1555,6 +1600,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="1. A stream that runs anywhere">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-stream-its-machine-ended" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A stream its machine ended
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1708,17 +1770,63 @@ no more output will come.</p>
   the stream was killed or its machine shut down or rebooted, says so. So does
   a log whose last line was cut.</li>
 </ul>
+<h3 id="a-stream-its-machine-ended">A stream its machine ended</h3>
+<p>A guest that powers off or reboots never lets its stream report its end. Say
+so when you parse the log, with what you saw of the machine after the stream
+died:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">log</span> <span class="o">=</span> <span class="n">StreamLog</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="n">stream_id</span><span class="p">,</span> <span class="n">final</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="n">stream</span><span class="p">,</span>
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>                      <span class="n">boot_id_after</span><span class="o">=</span><span class="n">guest_boot_id</span><span class="p">())</span>   <span class="c1"># the guest rebooted</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="n">log</span> <span class="o">=</span> <span class="n">StreamLog</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">output</span><span class="p">,</span> <span class="n">stream_id</span><span class="p">,</span> <span class="n">final</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="n">stream</span><span class="p">,</span>
+</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>                      <span class="n">machine_gone</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>               <span class="c1"># the guest is off</span>
+</span></code></pre></div>
+<p>The log is then judged up to its last logged attempt, and <code>log.cut</code> says why
+it ends there. It can be <code>complete</code>, and <code>correlate()</code> can be conclusive over
+it. Its window ends at the last logged attempt: <code>between()</code> past it reports a
+gap.</p>
+<p>A cut excuses only what a machine going down explains:</p>
+<ul>
+<li><strong>attempts in flight.</strong> An attempt missing from the log is excused only if
+  it may still have been running when the machine went down. Attempts start
+  in sequence order, so it started no later than the next logged one, and that
+  one must have started within an attempt's longest duration (its timeouts
+  plus a margin) of the last logged attempt. Any older hole is a lost line,
+  and stays a problem. The cut names the excused attempts.</li>
+<li><strong>a last line cut off</strong> while the machine went down.</li>
+</ul>
+<p>A boot ID that did not change means the machine did not end the stream: it was
+killed, and the log stays incomplete. So does a log without a <code>boot_id</code>,
+since a reboot cannot be told from a killed stream. Everything else (more than
+one run, repeated or unreadable lines) stays a problem as before.</p>
+<p><strong>The attempts it never logged are still reported.</strong> An attempt in flight at
+the cut, or any attempt whose line was lost, may have sent a packet. If the
+capture or the receiver has its probe ID, <code>correlate()</code> gives it a fate of its
+own, <code>on_wire</code> or <code>received</code>, with no <code>attempt</code>: see <code>Correlation.orphans</code>.
+On the capture's clock it sits at its packet's own time.</p>
 <p><strong>A suspend is a gap.</strong> Between two attempts, the elapsed time is measured on
 <code>CLOCK_BOOTTIME</code>. A suspend therefore shows up as a <code>Gap</code>, with the time
 spent suspended in <code>Gap.suspended</code>, even though <code>CLOCK_MONOTONIC</code> shows almost
 nothing.</p>
 <hr />
 <h2 id="2-a-pcap-file-nse-did-not-capture">2. A pcap file NSE did not capture</h2>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">required_bytes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">())</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="n">path</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">required_bytes</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">(),</span> <span class="n">keep</span><span class="o">=</span><span class="kc">None</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">)</span>
 </span></code></pre></div>
 <p><code>from_pcap</code> returns the report and the decoded packets, decoded according to
 the file's link type. Beacon frames go to <code>report.beacons_seen</code> and never into
 the packets.</p>
+<p><strong>Memory stays bounded with <code>keep</code>.</strong> The file is read one record at a time.
+<code>keep</code>, given each decoded packet (with its <code>time</code>), says which ones to
+return, so a capture of a whole VM run costs the memory of the packets kept,
+not of the file:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">path</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">[</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">],</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">keep</span><span class="o">=</span><span class="k">lambda</span> <span class="n">packet</span><span class="p">:</span> <span class="sa">b</span><span class="s2">"nse-probe:"</span> <span class="ow">in</span> <span class="nb">bytes</span><span class="p">(</span><span class="n">packet</span><span class="p">),</span>  <span class="c1"># only packets carrying a probe ID</span>
+</span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">)</span>
+</span></code></pre></div>
+<p>The report is still computed over every record: its counts, times, beacons
+and errors, including a record that cannot be decoded. Only <code>packets_stored</code>
+and <code>bytes_stored</code> count the packets returned.</p>
 <p><strong>Damage is refused.</strong> The file is checked record by record. It is refused if
 the file header is empty or cut, the magic is not a classic pcap's (pcapng
 included) or the version is not 2.4. It is also refused if a record header or
@@ -1787,6 +1895,12 @@ phase began and ended. An attempt is inside only if its whole uncertainty is.
 <strong>An attempt whose uncertainty crosses <code>start</code> or <code>end</code> cannot be placed on
 either side, and makes the slice inconclusive.</strong> Gaps are computed with every
 attempt's uncertainty added, so an uncertainty never hides a gap.</p>
+<p><strong>A packet captured before the beacon that precedes an attempt is not that
+attempt's.</strong> The attempt started after that beacon was sent, so none of its
+packets can have been captured earlier. <code>ClockMap.not_before(boot_id,
+boottime)</code> gives that capture time, and <code>correlate()</code> does not match an
+earlier packet to the attempt, whatever it carries. An attempt missing from
+the log started after the logged one before it, and gets that one's bound.</p>
 <p>The window is inconclusive when:</p>
 <ul>
 <li>the stream's log has no <code>boot_id</code>;</li>
@@ -1815,6 +1929,18 @@ attempt's uncertainty added, so an uncertainty never hides a gap.</p>
 <tr>
 <td>A reboot in the middle of the stream</td>
 <td><code>log.complete is False</code>; <code>problems</code> names the boots</td>
+</tr>
+<tr>
+<td>A cut claimed while the guest kept its boot ID</td>
+<td><code>log.complete is False</code>; <code>problems</code> says the machine did not end the stream</td>
+</tr>
+<tr>
+<td>A line lost long before the cut</td>
+<td><code>log.complete is False</code>: only attempts that may have been in flight are excused</td>
+</tr>
+<tr>
+<td>A complete log, and a packet of an attempt it lacks</td>
+<td>a contradiction in <code>correlate()</code></td>
 </tr>
 <tr>
 <td>A suspend: <code>CLOCK_MONOTONIC</code> stopped, <code>CLOCK_BOOTTIME</code> ran on</td>

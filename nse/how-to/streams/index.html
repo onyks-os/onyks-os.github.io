@@ -1024,6 +1024,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../packet-shapes/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Packet Shapes and Classification
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../custom-packets/" class="md-nav__link">
         
   
@@ -1727,7 +1755,14 @@ in <code>joined</code> but in neither slice, which is why the slices are taken a
 </tbody>
 </table>
 <p>The strongest evidence wins: a packet the capture saw is <code>on_wire</code> whatever the
-process reported. Each <code>Fate</code> also keeps the attempt's <code>StimulusResult</code> and the
+process reported. That holds even for an attempt missing from the log, such as
+one sent just before its machine shut down: a request packet or a receipt
+carrying its probe ID gives it a fate with <code>attempt=None</code>, listed in
+<code>joined.orphans</code>. If the log was complete, that is a contradiction. With no
+attempt logged at all, nothing says where the stream's packets went, so a
+packet carrying its ID counts whichever way it travelled, and <code>problems</code> says
+so. An orphan has no start time: <code>between()</code> keeps one that may have started
+in the slice, and is then inconclusive. Each <code>Fate</code> also keeps the attempt's <code>StimulusResult</code> and the
 two facts it rests on, <code>on_wire</code> and <code>received</code>. As in
 <a href="../observing-a-stimulus/"><code>observe()</code></a>, each is <code>True</code>, <code>False</code> (a complete
 instrument did not see it) or <code>None</code> (it cannot say). <code>fate.conclusive</code> is
@@ -1748,7 +1783,10 @@ whenever an instrument cannot vouch for the window:</p>
   with no attempt that could run tested nothing.</li>
 <li><strong>The stream's log is incomplete.</strong> Sequence numbers are missing, a line was
   cut or unreadable, the output limit was hit, or the stream did not report its
-  end. A log read while the stream is still running is not final either.</li>
+  end. A log read while the stream is still running is not final either. A
+  stream its machine ended (rebooted, or powered off) can still be judged up
+  to its last attempt: see
+  <a href="../observing-outside-the-sandbox/#a-stream-its-machine-ended">Observing Outside the Sandbox</a>.</li>
 <li><strong>The capture cannot vouch for an absence.</strong> There was no capture, no
   report, or the report is not healthy and complete, for instance with a
   missing beacon or kernel drops. Packets that <em>were</em> seen still count.</li>
