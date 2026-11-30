@@ -999,6 +999,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#agents-as-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agents as files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#correlating-on-the-captures-clock" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1643,6 +1654,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#agents-as-files" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Agents as files
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#correlating-on-the-captures-clock" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1855,6 +1877,33 @@ for them. <code>window_complete</code> is <code>True</code> only when all of the
 <p>It is <code>False</code> when one of them fails. Without expected beacons it is <code>None</code>:
 nothing shows that the file covers the window. <code>correlate()</code> accepts an
 absence on the wire only when <code>window_complete</code> is <code>True</code>.</p>
+<p><strong>Which packets lie between two beacons.</strong> Every packet <code>from_pcap</code> or a live
+capture returns carries <code>nse_index</code>, its frame's place in the capture (from
+0), the same count as a sighting's <code>index</code>.
+<code>report.between(packets, start, end)</code> returns the packets read after beacon
+<em>start</em> and before beacon <em>end</em>, given as beacons or tokens:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">phase</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">packets</span><span class="p">,</span> <span class="n">opening</span><span class="p">,</span> <span class="n">closing</span><span class="p">)</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">if</span> <span class="n">phase</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="o">...</span>  <span class="c1"># a beacon was not seen, was seen twice, or closing came first</span>
+</span></code></pre></div>
+<p>The order is the capture's, not the timestamps': a packet stamped with the
+same microsecond as a beacon is placed by where it was read. <code>between()</code>
+returns <code>None</code>, never <code>[]</code>, when a landmark is missing, so a missing beacon is
+never mistaken for an empty phase. It says where a packet that was read lies;
+whether any were missed is what <code>window_complete</code> says. A packet without
+<code>nse_index</code> (built by hand, or copied) is a <code>ValueError</code>.</p>
+<p><strong>Only one machine's frames.</strong> A beacon's <code>mac</code> (from <code>agent_report()</code>, or
+NSE's own <code>beacons.send()</code>) is the address it was sent from, and each
+sighting's <code>mac</code> is the source address of the frame as read. To keep only the
+frames that machine sent:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">scapy.layers.l2</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ether</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
+</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">path</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">[</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">],</span>
+</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">keep</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">Ether</span> <span class="ow">in</span> <span class="n">p</span> <span class="ow">and</span> <span class="n">p</span><span class="p">[</span><span class="n">Ether</span><span class="p">]</span><span class="o">.</span><span class="n">src</span> <span class="o">==</span> <span class="n">start</span><span class="o">.</span><span class="n">mac</span><span class="p">,</span>
+</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">)</span>
+</span></code></pre></div>
+<p>A report from an agent older than NSE 2.8.0 has no <code>mac</code>; it is <code>None</code>.</p>
 <hr />
 <h2 id="3-clocked-beacons-and-the-clock-map">3. Clocked beacons and the clock map</h2>
 <p>A version 2 beacon carries the sender's <code>boot_id</code>, and its <code>CLOCK_MONOTONIC</code>
@@ -1867,6 +1916,49 @@ token carries them. The capture records the pair as one sighting, whose
 the beacon and its follow-up on <em>iface</em> and prints what it sent. It needs root,
 or <code>CAP_NET_RAW</code>. <code>beacons.agent_report(output)</code> turns that output into the
 <code>Beacon</code> to pass as <code>expected_beacons</code>.</p>
+<h3 id="agents-as-files">Agents as files</h3>
+<p>Where a command line cannot carry an agent's source (a <code>systemd-run</code> unit, an
+image built ahead of time), write the agents to files and copy them over:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_agents</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">paths</span> <span class="o">=</span> <span class="n">write_agents</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>  <span class="c1"># {"stimulus": .../stimulus-agent.py, "beacon": .../beacon-agent.py}</span>
+</span></code></pre></div>
+<p>Each runs with its plan as its one argument, <code>python3 -I -S FILE PLAN</code>.
+<code>StimulusStream.agent_plan()</code> returns <code>(plan, stream_id)</code> for a new stream,
+and <code>beacons.agent_plan(iface, label)</code> returns <code>(plan, token)</code>; <code>command()</code>
+and <code>agent_command()</code> are built on them. A stream's plan is NSE's own and may
+change between versions: take it from <code>agent_plan()</code> each time, and run the
+agent file of the same NSE version.</p>
+<p>The beacon agent's plan is a stable contract, for senders without NSE:</p>
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>iface</code></td>
+<td>the interface to send on (required)</td>
+</tr>
+<tr>
+<td><code>label</code></td>
+<td>at most 64 bytes of UTF-8 (required)</td>
+</tr>
+<tr>
+<td><code>token</code></td>
+<td>32 hex digits (optional: the agent draws one when it is absent)</td>
+</tr>
+</tbody>
+</table>
+<p>Any other key is an error: the agent prints <code>{"event": "error", ...}</code> and
+exits 1. Its report names the token it used, so only <code>iface</code> and <code>label</code> need
+to be known:</p>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>systemd-run<span class="w"> </span>--wait<span class="w"> </span>--pipe<span class="w"> </span>--unit<span class="o">=</span>nse-beacon<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span>python3<span class="w"> </span>-I<span class="w"> </span>-S<span class="w"> </span>/usr/local/lib/nse/beacon-agent.py<span class="w"> </span><span class="s1">'{"iface": "eth0", "label": "phase-1"}'</span>
+</span></code></pre></div>
+<p>Hand the line it prints to <code>beacons.agent_report()</code>.</p>
 <p><code>ClockMap.from_beacons(report.beacons_seen)</code> works one boot at a time. Each
 bracketed beacon gives the offset from the sender's <code>CLOCK_BOOTTIME</code> to the
 capture's clock, to within its before/after bracket. The boot's offset is the
