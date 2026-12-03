@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1279,6 +1279,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../explanation/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../explanation/watchdog-fsm/" class="md-nav__link">
         
   
@@ -1703,7 +1731,7 @@ table. It adds four base chains:</p>
 <td style="text-align: left;"><code>prerouting</code></td>
 <td style="text-align: left;">nat prerouting</td>
 <td style="text-align: left;"><code>dstnat</code> (-100)</td>
-<td style="text-align: left;">Redirect DNS and TCP arriving from other interfaces</td>
+<td style="text-align: left;">Redirect DNS and TCP arriving from other interfaces. Tor listens only on loopback, so this traffic does not reach Tor: TTP is not a gateway for VMs or containers yet</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>output</code></td>

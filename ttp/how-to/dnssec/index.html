@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1307,6 +1307,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../explanation/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../explanation/watchdog-fsm/" class="md-nav__link">
         
   
@@ -1763,11 +1791,11 @@ the unprivileged verification process, without granting write access to others.<
 <h2 id="an-interface-explicitly-requires-dnssec">An interface explicitly requires DNSSEC</h2>
 <p>If any current non-loopback interface explicitly requires <code>DNSSEC=yes</code>, TTP
 prints an error naming that interface and exits with <strong>code 4</strong>. The check runs
-before Tor setup, orphan recovery, firewall changes or DNS changes. <code>ttp restart</code>
+before Tor setup, firewall changes or DNS changes. <code>ttp restart</code>
 also checks before stopping the existing session; a refusal leaves that session
 in place. This is a configuration refusal, not a session with degraded DNS.</p>
 <p>The check covers all current interfaces because DNS redirection is system-wide,
-including when <code>--interface</code> names just one interface. It is an initial preflight,
+whatever <code>--interface</code> records. It is an initial preflight,
 not continuous monitoring of interfaces or policies added after session startup.
 Explicit <code>no</code> and <code>allow-downgrade</code> settings are left unchanged; neither requires
 validation unconditionally.</p>

@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://onyks-os.github.io/ttp/explanation/watchdog-fsm/">
       
       
-        <link rel="prev" href="../architecture/">
+        <link rel="prev" href="../startup/">
       
       
         <link rel="next" href="../verification/">
@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1185,6 +1185,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1715,10 +1743,10 @@ uses it. Without it, nothing watches a running session.</p>
 show that it is evaluating, and a watchdog that stops, hangs or cannot evaluate
 leads to containment. The contract is in
 <a href="https://github.com/onyks-os/TransparentTorProxy/blob/main/docs/decisions/0013-session-evidence-and-notifications.md">ADR 0013</a>.
-The event subscriptions still live in the class described by
-<a href="https://github.com/onyks-os/TransparentTorProxy/blob/main/docs/decisions/0010-watchdog-finite-state-machine.md">ADR 0010</a>
-(<code>ttp/watchdog/fsm.py</code>), but its 0.4 state diagram (healthy, suspended, healing,
-killswitch) no longer drives the loop: <code>ttp/watchdog/supervisor.py</code> does.</p>
+<code>ttp/watchdog/supervisor.py</code> drives the loop; <code>ttp/watchdog/subscriptions.py</code>
+holds its nftables and resolv.conf event subscriptions. The 0.4 state machine of
+<a href="https://github.com/onyks-os/TransparentTorProxy/blob/main/docs/decisions/0010-watchdog-finite-state-machine.md">ADR 0010</a>,
+and with it the <code>transitions</code> dependency, is gone.</p>
 <p>The timings below are the defaults. <code>sudo ttp config</code> shows the values in force,
 and <code>sudo ttp config --session</code> the ones frozen into the running session.</p>
 <hr />
@@ -1728,7 +1756,11 @@ running <code>ttp watchdog run</code>:</p>
 <ul>
 <li>as the <code>ttp-watchdog</code> account when it exists, with only <code>CAP_NET_ADMIN</code> and
   <code>NoNewPrivileges=yes</code>. It can read the session lock but not write it, and it
-  writes only to its own directory, <code>/run/ttp/watchdog</code>;</li>
+  writes only to its own directory, <code>/run/ttp/watchdog</code>. The native packages
+  create this account. They also depend on polkit, because the watchdog restarts
+  <code>ttp-tor.service</code> through <code>50-ttp-watchdog.rules</code>, and without polkitd that
+  restart is refused. Without the account, as after a pip install, the
+  watchdog runs as root;</li>
 <li>as <code>Type=notify</code>: it reports <strong>ready</strong> only after its event subscriptions are
   in place and its first complete evaluation has finished (<code>readiness_timeout</code>,
   30 s). <code>ttp start</code> waits for that first healthy observation. A watchdog that
@@ -1836,7 +1868,7 @@ evaluation and names the component.</p>
 </tr>
 <tr>
 <td style="text-align: left;"><code>firewall</code></td>
-<td style="text-align: left;">The <code>inet ttp</code> table exists and matches, rule for rule, the fingerprint <code>ttp start</code> recorded in the lock. A chain-name check would pass a flushed table, which leaks everything.</td>
+<td style="text-align: left;">The <code>inet ttp</code> table exists and matches, rule for rule, the fingerprint <code>ttp start</code> recorded in the lock. A chain-name check would pass a flushed table, which leaks everything. A lock without a fingerprint fails the check: <code>ttp start</code> refuses to record one it cannot read.</td>
 </tr>
 <tr>
 <td style="text-align: left;"><code>firewall</code></td>
@@ -1912,7 +1944,8 @@ deleting it), they are applied again. The network stays down until the
 administrator runs <code>sudo ttp stop</code>, which stops the watchdog first and then tears
 the session down. <code>ttp restart</code> refuses while the emergency is latched, and
 <code>ttp watchdog stop</code> refuses while the session requires supervision.</p>
-<p>The result goes to the journal (<code>journalctl -u ttp-watchdog</code>), and
+<p>The result goes to the journal (<code>journalctl -u ttp-watchdog</code>, from INFO up,
+with the level as the journal priority), and
 <code>sudo ttp status</code> shows requested, applied and verified separately. With
 notifications enabled, the event also goes to the initiating user's desktop
 through an unprivileged agent, once the rules are verified; the watchdog never

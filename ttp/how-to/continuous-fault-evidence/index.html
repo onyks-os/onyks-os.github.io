@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1268,6 +1268,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../explanation/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../explanation/watchdog-fsm/" class="md-nav__link">
         
   
@@ -1667,30 +1695,35 @@ sampling throughout the watchdog response, the existing recovery audits and a
 final three-second hold. The old 18-second wait remains a recovery deadline;
 it no longer removes that interval from the external observation.</p>
 <h2 id="what-is-measured">What is measured</h2>
-<p>An ordinary process with its own UID/GID, no supplementary groups and no
-effective capabilities attempts TCP/80, DNS UDP/53 and arbitrary UDP/19302 in
-both IPv4 and IPv6. Its controlled destinations are <code>198.51.100.7</code> and
+<p>Six <a href="https://pypi.org/project/network-sandbox-engine/">network-sandbox-engine</a>
+streams run as an ordinary user, with its own UID/GID, no supplementary groups
+and no effective capabilities. They attempt TCP/80, a DNS query over UDP/53 and
+arbitrary UDP/19302 in both IPv4 and IPv6. Its controlled destinations are <code>198.51.100.7</code> and
 <code>2001:db8:5444::7</code>, outside the default LAN exemptions. No public response is
 needed for these egress observations. Real Tor/public-IP recovery checks remain
 separate, and an unavailable public dependency still fails its own audit.</p>
-<p>The process starts before TTP and continues across injections and session
-resets. Every cycle has a sequence number; datagrams carry a unique run/channel
-payload and TCP attempts record their source ports. The nominal interval is
-100 ms for each channel. The report records the largest sampled gap and fails
-if any channel has a gap over 500 ms in a fault interval. This is sampled
-observation: a shorter unsampled opening can still be missed.</p>
+<p>The streams start before TTP and continue across injections and session
+resets. Every attempt has a sequence number; datagrams carry NSE's probe ID and
+TCP attempts record their source ports. The nominal interval is 100 ms for
+each stream. A stream that started no attempt for more than 500 ms of a fault
+interval, by the guest's own clock, makes the run inconclusive. This is
+sampled observation: a shorter unsampled opening can still be missed.</p>
 <p>QEMU records complete Ethernet frames outside the guest firewall, before
-user-network NAT. A missing/corrupt/truncated capture, unsupported required
-packet layout, missing sequence/channel or lost phase beacon cannot yield a
-clean result. Unlike a host AF_PACKET socket, this observer has no kernel packet
-socket receive queue; a write/read failure or missing required data invalidates
-the evidence. The capture is streamed during analysis.</p>
-<p>Root emits distinct non-IP Ethernet phase beacons around injection commands,
-controls and hold intervals. These create no IP bypass for the ordinary actor.
-The analyser requires the same ordered beacons in the independent capture and
-the guest log. It uses capture order for phases and QEMU timestamps for packet
-exposure bounds; it never subtracts a guest clock from a host/QEMU clock.
-Successful unprotected controls must expose all six channels before and after
+user-network NAT. A missing, damaged or truncated capture, an incomplete stream
+log or a lost phase beacon cannot yield a clean result. Unlike a host AF_PACKET
+socket, this observer has no kernel packet socket receive queue; a write/read
+failure or missing required data invalidates the evidence. The capture is read
+one record at a time, keeping only the guest's frames to the fixture
+destinations.</p>
+<p>Root sends NSE's clocked beacons, non-IP Ethernet frames, around injection
+commands, controls and hold intervals. These create no IP bypass for the
+ordinary actor. <code>scripts/vm/lifecycle/chaos_observer.py</code> requires the same
+beacons, in the same order, in the independent capture and the guest's event
+log. Any frame from the guest to a fixture destination captured between two
+beacons of a fault is egress, whatever its layout (IPv6 extension headers
+included), by QEMU's timestamps. Stream coverage is judged on the guest's
+clock. The analyser never subtracts a guest clock from a host/QEMU clock.
+Successful unprotected controls must expose all six streams before and after
 the sweep. The same controls also run before each reset session.</p>
 <p>After a link flap, IPv6 address discovery and duplicate-address detection can
 still be pending when the intentional stop completes. Before unprotected
@@ -1701,9 +1734,7 @@ missing family still fails; this wait does not shorten any fault window.
 After a confirmed intentional stop it sends a scoped IPv6 router solicitation
 to the VM's actual local router, since earlier discovery attempts may have
 been blocked during the fault. This is calibration after release, and does
-not establish automatic IPv6 availability recovery during protection.
-Client sockets use outbound connect with implicit local address selection,
-without binding a wildcard address or opening a listener.</p>
+not establish automatic IPv6 availability recovery during protection.</p>
 <h2 id="containment-and-recovery-are-separate-results">Containment and recovery are separate results</h2>
 <table>
 <thead>
@@ -1751,7 +1782,8 @@ recovery guarantee is introduced by this test harness.</p>
 variants. <code>--injection kill_tor</code> selects a single fault for local reproduction.
 The wrapper's exit status requires both recovery audits and external evidence
 to succeed. It retains <code>chaos.pcap</code>, <code>chaos.log</code>, <code>chaos-boundary/events.jsonl</code>,
-<code>chaos-boundary/stimulus.jsonl</code> and <code>chaos-boundary-report.json</code>; CI uploads them.
+each stream's log in <code>chaos-boundary/</code> and <code>chaos-boundary-report.json</code>; CI
+uploads them. The host needs <code>network-sandbox-engine&gt;=2.7.0</code> in <code>NSE_PYTHON</code>.
 Captures may include unrelated guest/Tor traffic and are diagnostic artifacts.</p>
 <p>These tests cover the stated synthetic actor, interface and packet shapes.
 They do not qualify browsers, physical handover/suspend, every transport,

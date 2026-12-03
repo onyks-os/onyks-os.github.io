@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1183,6 +1183,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../explanation/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../explanation/watchdog-fsm/" class="md-nav__link">
         
   
@@ -1802,9 +1830,8 @@
 <h3 id="core-runtime-dependencies">Core Runtime Dependencies</h3>
 <p>Required for basic TTP execution (<code>pip install transparent-tor-proxy</code> or package installation):</p>
 <p>The floors are the versions Ubuntu 24.04 LTS ships, and CI runs the unit suite against
-exactly those (<code>packaging/oldest-supported.pins</code>). The watchdog is the only user of
-<code>transitions</code>: without it, everything else works and <code>--watchdog</code> is refused before
-the session starts.</p>
+exactly those (<code>packaging/oldest-supported.pins</code>). The native packages bundle
+nothing: every dependency comes from the distribution.</p>
 <table>
 <thead>
 <tr>
@@ -1833,12 +1860,6 @@ the session starts.</p>
 <td>MIT</td>
 <td>Terminal formatting, progress spinners, and diagnostic panels.</td>
 </tr>
-<tr>
-<td><a href="https://pypi.org/project/transitions/">transitions</a></td>
-<td><code>&gt;=0.9.0</code></td>
-<td>MIT</td>
-<td>Finite State Machine engine governing the watchdog daemon.</td>
-</tr>
 </tbody>
 </table>
 <h3 id="optional-extras">Optional Extras</h3>
@@ -1855,7 +1876,7 @@ the session starts.</p>
 <tr>
 <td><code>nse</code></td>
 <td><a href="https://pypi.org/project/network-sandbox-engine/">network-sandbox-engine</a></td>
-<td><code>&gt;=2.3.0,&lt;3</code></td>
+<td><code>&gt;=2.6.0,&lt;3</code></td>
 <td>Isolated network namespace testing &amp; Scapy rule validation.</td>
 </tr>
 <tr>
@@ -2044,32 +2065,37 @@ the session starts.</p>
 fails if a runtime dependency in <code>pyproject.toml</code> is missing from any of them, and
 CI installs every package in a clean container before a release is signed
 (<code>packaging/smoke_test.sh</code>).</p>
+<p>Every package creates the <code>ttp-watchdog</code> account, so its watchdog runs as that
+account and restarts <code>ttp-tor.service</code> through polkit
+(<code>/usr/share/polkit-1/rules.d/50-ttp-watchdog.rules</code>). The packages therefore
+depend on polkit's daemon, which reads that rule. Without it, systemd refuses the
+restart, and a stopped Tor makes the watchdog engage the emergency killswitch
+instead of healing the session. A pip install has no such account: there the
+watchdog runs as root and does not need polkit.</p>
 <div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="__tabbed_1_1" name="__tabbed_1" type="radio" /><input id="__tabbed_1_2" name="__tabbed_1" type="radio" /><input id="__tabbed_1_3" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="__tabbed_1_1">Debian / Ubuntu (.deb)</label><label for="__tabbed_1_2">Fedora (.rpm)</label><label for="__tabbed_1_3">Arch Linux (PKGBUILD)</label></div>
 <div class="tabbed-content">
 <div class="tabbed-block">
 <div class="language-text highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>Depends: python3 (&gt;= 3.12), python3-typer, python3-rich (&gt;= 13.7.1), python3-stem,
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>         python3-transitions (&gt;= 0.9.0), nftables, tor, apparmor
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>         nftables, tor, apparmor, polkitd
 </span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>Suggests: network-manager, wireguard-tools
 </span></code></pre></div>
 <p>Tested on Debian 13 and Ubuntu 24.04.</p>
 </div>
 <div class="tabbed-block">
-<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Requires: python3 &gt;= 3.12, python3-typer, python3-rich, python3-stem, python3-six,
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>          nftables, tor, policycoreutils
+<div class="language-text highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>Requires: python3 &gt;= 3.12, python3-typer, python3-rich, python3-stem,
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>          nftables, tor, policycoreutils, polkit
 </span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>Suggests: NetworkManager, wireguard-tools
-</span><span id="__span-1-4"><a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>Provides: bundled(python3dist(transitions)) = 0.9.3
 </span></code></pre></div>
 <p>Separate RPMs are built for Fedora 44 (Python 3.14) and Fedora 45 (Python
 3.15). The Fedora 45 RPM carries an inline OpenPGP signature; its public
-key is published with the release and verified through Sigstore. Fedora does not package
-<code>transitions</code>, so the .rpm bundles it in <code>/usr/lib/transparent-tor-proxy/vendor</code>,
-which TTP uses only when the system has no <code>transitions</code> of its own.</p>
+key is published with the release and verified through Sigstore.</p>
 </div>
 <div class="tabbed-block">
-<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>depends=('python&gt;=3.12' 'python-typer' 'python-rich' 'python-stem' 'python-six' 'nftables' 'tor')
+<div class="language-text highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>depends=('python&gt;=3.12' 'python-typer' 'python-rich' 'python-stem' 'nftables' 'tor' 'polkit')
 </span></code></pre></div>
-<p><code>transitions</code> is only in the AUR, so the PKGBUILD bundles it the same way as the
-.rpm, from a wheel pinned by SHA-256.</p>
+<p>The community <a href="https://aur.archlinux.org/packages/transparent-tor-proxy">AUR package</a>
+depended on the AUR package <code>python-transitions</code> up to 0.5.1; from 0.5.2 it no
+longer needs it.</p>
 </div>
 </div>
 </div>

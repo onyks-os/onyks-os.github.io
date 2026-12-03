@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1088,6 +1088,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bring-a-wireguard-configuration-into-networkmanager" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bring a WireGuard configuration into NetworkManager
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#start-the-session" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1281,6 +1292,34 @@
     
   
     Architecture & Flow
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../explanation/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
   
 
     
@@ -1653,6 +1692,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#bring-a-wireguard-configuration-into-networkmanager" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Bring a WireGuard configuration into NetworkManager
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#start-the-session" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1807,15 +1857,43 @@ mode dependencies; TTP does not install them. Existing TTP dependencies still
 apply. NetworkManager's selected peer must have full-tunnel AllowedIPs, a live
 nonzero WireGuard fwmark, and consistent kernel settings. TTP refuses ambiguous
 or changed evidence instead of rewriting the profile or routing policy.</p>
+<h2 id="bring-a-wireguard-configuration-into-networkmanager">Bring a WireGuard configuration into NetworkManager</h2>
+<p>Most providers hand out a <code>wg-quick</code> file (<code>wg0.conf</code> below). TTP does not read
+it; NetworkManager can import it. Check three lines first, because TTP refuses
+a profile that does not meet them:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>grep<span class="w"> </span>-iE<span class="w"> </span><span class="s1">'^(Endpoint|AllowedIPs)|^\[Peer\]'</span><span class="w"> </span>wg0.conf
+</span></code></pre></div>
+<ul>
+<li><strong>One <code>[Peer]</code> only.</strong></li>
+<li><strong><code>Endpoint</code> is a numeric address and port</strong>, such as <code>203.0.113.5:51820</code> or
+  <code>[2001:db8::5]:51820</code>. A hostname is refused ("VPN requires a stable numeric
+  endpoint"). Resolve it with <code>getent ahosts vpn.example.net</code>, choose one
+  address, and write it in place of the name. If the provider later moves that
+  address, the tunnel stops connecting and you repeat this step; TTP never
+  falls back to the name.</li>
+<li><strong><code>AllowedIPs</code> is the full tunnel</strong>: <code>0.0.0.0/0</code>, plus <code>::/0</code> unless you
+  will start with <code>--no-ipv6</code>. A list of networks is a split tunnel, which is
+  refused.</li>
+</ul>
+<p>Import it, give it a WireGuard firewall mark (TTP requires a nonzero one, and
+the qualified profile sets it explicitly), and bring it up:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>nmcli<span class="w"> </span>connection<span class="w"> </span>import<span class="w"> </span><span class="nb">type</span><span class="w"> </span>wireguard<span class="w"> </span>file<span class="w"> </span>wg0.conf
+</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a>sudo<span class="w"> </span>nmcli<span class="w"> </span>connection<span class="w"> </span>modify<span class="w"> </span>wg0<span class="w"> </span>wireguard.fwmark<span class="w"> </span><span class="m">51820</span>
+</span><span id="__span-1-3"><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a>sudo<span class="w"> </span>nmcli<span class="w"> </span>connection<span class="w"> </span>up<span class="w"> </span>wg0
+</span></code></pre></div>
+<p>The connection and its interface take the file's name, so keep it to 15
+characters. The file contains your <code>PrivateKey</code>. NetworkManager now keeps its
+own root-only copy, so delete the original or keep it with mode <code>0600</code>. Never
+share <code>nmcli --show-secrets</code> output.</p>
 <h2 id="start-the-session">Start the session</h2>
 <p>Configure and activate the VPN using your existing trusted workflow. TTP does
 not import a provider configuration or fetch credentials. Inspect public profile
 identities with:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>nmcli<span class="w"> </span>-f<span class="w"> </span>NAME,UUID,TYPE,DEVICE<span class="w"> </span>connection<span class="w"> </span>show<span class="w"> </span>--active
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>nmcli<span class="w"> </span>-f<span class="w"> </span>NAME,UUID,TYPE,DEVICE<span class="w"> </span>connection<span class="w"> </span>show<span class="w"> </span>--active
 </span></code></pre></div>
 <p>Then select that connection explicitly (replace the sample UUID):</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>start<span class="w"> </span>--require-vpn<span class="w"> </span><span class="m">12345678</span>-1234-4234-8234-123456789012<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">  </span>--watchdog<span class="w"> </span>--no-lan-bypass<span class="w"> </span>--no-ipv6
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>start<span class="w"> </span>--require-vpn<span class="w"> </span><span class="m">12345678</span>-1234-4234-8234-123456789012<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a><span class="w">  </span>--watchdog<span class="w"> </span>--no-lan-bypass<span class="w"> </span>--no-ipv6
 </span></code></pre></div>
 <p>Omit <code>--no-ipv6</code> only when the selected VPN covers IPv6 as well. Add
 <code>--notifications</code> if you want optional desktop delivery. For direct root
@@ -1852,9 +1930,9 @@ Tor packets routed to the physical link are already forbidden. The required
 watchdog adds bounded observation and emergency response; process scheduling
 prevents a promise of immediate notification or instantaneous fault detection.</p>
 <h2 id="observe-evidence-and-respond-to-a-fault">Observe evidence and respond to a fault</h2>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>status
-</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>status<span class="w"> </span>--json
-</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>monitor
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>status
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>status<span class="w"> </span>--json
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>monitor
 </span></code></pre></div>
 <p>VPN state <code>constrained</code> means the current local profile/device/routing evidence
 agrees with the frozen policy and the independent kernel rules were verified.
@@ -1884,7 +1962,7 @@ codes 7/8 still apply; the VPN diagnostic is retained alongside other causes.</p
 <p>Close sensitive applications first. After stopping TTP those applications can
 communicate without Tor, and may use the physical network if the external VPN
 is down or later disconnects.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>stop
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>stop
 </span></code></pre></div>
 <p>TTP stops its watchdog and managed Tor, restores its normal firewall/DNS
 changes, verifies Tor has no systemd main/control process or populated cgroup, and removes the VPN
@@ -1894,7 +1972,7 @@ interval. Use explicit stop and then start only after closing sensitive work.</p
 <p>An interrupted startup can leave <code>vpn-intent.json</code> and kernel protection even
 without a normal session lock. <code>status</code> reports retained protection and a new
 start refuses to adopt it. Use:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>stop<span class="w"> </span>--restore-only
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>sudo<span class="w"> </span>ttp<span class="w"> </span>stop<span class="w"> </span>--restore-only
 </span></code></pre></div>
 <p>If Tor termination or kernel inspection is unconfirmed, protection is retained
 and recovery fails visibly. Inspect <code>journalctl -u ttp-tor -u ttp-watchdog</code> and

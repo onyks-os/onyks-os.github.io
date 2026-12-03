@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1183,6 +1183,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../explanation/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../explanation/watchdog-fsm/" class="md-nav__link">
         
   
@@ -2162,8 +2190,8 @@ transparent-tor-proxy</code>, <code>dpkg-query -W transparent-tor-proxy</code>, 
 <td><code>--interface</code></td>
 <td><code>-i</code></td>
 <td>String</td>
-<td>Auto-detected</td>
-<td>Network interface to configure DNS on.</td>
+<td>The default route's</td>
+<td>Interface recorded in the session, for diagnostics only. TTP applies to every interface.</td>
 </tr>
 <tr>
 <td><code>--bootstrap-timeout</code></td>
@@ -2274,8 +2302,8 @@ transparent-tor-proxy</code>, <code>dpkg-query -W transparent-tor-proxy</code>, 
 <td><code>--notification-user</code></td>
 <td></td>
 <td>String</td>
-<td><code>None</code></td>
-<td>Desktop recipient. Required when root runs <code>ttp</code> directly rather than through <code>sudo</code>; needs notifications enabled.</td>
+<td><code>notifications.user</code></td>
+<td>Desktop recipient. Required when root runs <code>ttp</code> directly rather than through <code>sudo</code>, unless <code>notifications.user</code> is set; needs notifications enabled.</td>
 </tr>
 <tr>
 <td><code>--require-vpn</code></td>
@@ -2584,6 +2612,10 @@ failed start means cleartext; <code>8</code> means unknown. Read <code>sudo ttp 
 for the full set of causes. See
 <a href="../../tutorials/automating-sessions/">Automation &amp; Scripts</a>.</p>
 </div>
+<p>The packaged <code>ttp.service</code> counts <code>3</code> and <code>9</code> as a successful start
+(<code>SuccessExitStatus=3 9</code>): the session is installed, so the unit must be active
+for <code>systemctl stop ttp</code> to end it. The reason stays in the journal and in
+<code>sudo ttp status</code>.</p>
 
 
 

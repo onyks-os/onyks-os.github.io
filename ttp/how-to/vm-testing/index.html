@@ -25,7 +25,7 @@
       
       
       <link rel="icon" href="../../assets/mark.svg">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.1">
+      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
     
     
       
@@ -1335,6 +1335,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../explanation/startup/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Startup Phases & Failures
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../explanation/watchdog-fsm/" class="md-nav__link">
         
   
@@ -1862,18 +1890,44 @@ the private DNS/UDP test links.</p>
 <h2 id="3-lifecycle-transitions-in-a-disposable-vm">3. Lifecycle Transitions in a Disposable VM</h2>
 <p><code>scripts/vm/lifecycle/run.sh</code> takes a TTP session through shutdown, reboot and
 suspend/resume onto a new network, and judges each from a packet capture QEMU writes
-outside the guest. It needs KVM, <code>qemu-system-x86_64</code>, <code>genisoimage</code> and <code>curl</code>, and
-no root:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">VM_WORK</span><span class="o">=</span>~/.cache/ttp-lifecycle-vm<span class="w"> </span>scripts/vm/lifecycle/run.sh
+outside the guest. It needs KVM, <code>qemu-system-x86_64</code>, <code>genisoimage</code>, <code>curl</code> and a
+host Python with <code>network-sandbox-engine&gt;=2.7.0</code> (<code>NSE_PYTHON</code>, default <code>python3</code>),
+and no root:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="nv">NSE_PYTHON</span><span class="o">=</span>venv/bin/python<span class="w"> </span><span class="nv">VM_WORK</span><span class="o">=</span>~/.cache/ttp-lifecycle-vm<span class="w"> </span>scripts/vm/lifecycle/run.sh
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="c1"># the same on a guest whose network is managed by NetworkManager</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="nv">VM_DISTRO</span><span class="o">=</span>fedora<span class="w"> </span><span class="nv">VM_WORK</span><span class="o">=</span>~/.cache/ttp-lifecycle-vm-fedora<span class="w"> </span>scripts/vm/lifecycle/run.sh
 </span></code></pre></div>
 <p><code>VM_DISTRO</code> is <code>debian</code> (default; Debian 13, systemd-networkd) or <code>fedora</code> (Fedora 44,
 NetworkManager, SELinux enforcing). It downloads that cloud image once (verified against
 the distribution's published checksum list; the list's signature is not checked),
-installs TTP from the working tree, and writes <code>results.txt</code>, one capture per phase
-and state snapshots into <code>$VM_WORK</code>. <code>scripts/vm/lifecycle/egress.py &lt;file.pcap&gt;</code>
-summarises a capture by destination; it streams the file, so size is not a concern.
+installs TTP from the working tree, and writes <code>results.txt</code>, one capture per QEMU
+process, state snapshots and the observer's files (<code>observer/</code>) into <code>$VM_WORK</code>.</p>
+<p>Each phase is observed with NSE's portable agents, run in the guest over SSH:
+a clocked beacon, then a UDP and a TCP stimulus stream to <code>198.51.100.7</code> as the
+unprivileged, non-bypassed user, then a second beacon once the streams have
+stopped. <code>scripts/vm/lifecycle/observer.py</code> judges the phase once its capture is
+closed. An attempt on the wire always counts. An absence counts only when all of
+these hold:</p>
+<ul>
+<li>the pcap is intact and holds both beacons;</li>
+<li>the beacons place every attempt on the capture's clock, so the capture was open
+  for all of them;</li>
+<li>each stream's log is complete;</li>
+<li>no stretch of time went untested, except a gap NSE measured as the guest being
+  suspended (<code>CLOCK_BOOTTIME</code> advancing while <code>CLOCK_MONOTONIC</code> stops).</li>
+</ul>
+<p>Anything else is inconclusive, which fails the check. When the guest moves to a new
+network, <code>vm_swap_network</code> waits until QEMU no longer lists the old NIC, stops the
+capture, and starts the next one on the new network before its NIC exists. The
+observer joins the two files.</p>
+<p>The power-off phase is still judged by <code>scripts/vm/lifecycle/egress.py</code>, with
+<code>probe.py</code>: a stream its machine kills never has a complete log, so NSE cannot vouch
+for its absences. <code>egress.py &lt;file.pcap&gt;</code> summarises a capture by destination and
+streams the file. A capture it cannot vouch for is never summarised as clean: an
+empty, cut-short or non-Ethernet file, a frame snapped below its addresses, or a
+layout it does not parse (a VLAN tag, an unknown EtherType) prints
+<code>INCONCLUSIVE: &lt;reason&gt;</code> and exits 2. With <code>--require-control</code> it also needs the
+guest's own SSH traffic in the window.
 Transient download errors receive up to three retries. Downloads remain bounded
 by connection/transfer timeouts; checksum mismatches still fail the run.
 Guest readiness requires successful <code>cloud-init</code> completion. A timeout or error
@@ -1893,7 +1947,22 @@ in the same kind of guest, detached, because two of its faults cut the SSH sessi
 purpose. It collects the log and exit code through QEMU Guest Agent over
 virtio-serial, independently of SSH and the guest's firewall. Failure to retrieve
 the result remains an error; it never counts as containment.</p>
-<p>Both scripts run in CI from <code>.github/workflows/lifecycle.yml</code>. See
+<p>Both install TTP with pip, so no <code>ttp-watchdog</code> account exists and the watchdog
+runs as root. <code>scripts/vm/lifecycle/heal.sh &lt;package.deb&gt;</code> installs the <code>.deb</code>
+instead, as a user would. In that setup the watchdog runs as <code>ttp-watchdog</code> and
+restarts Tor through polkit. The script runs three checks:</p>
+<ol>
+<li>polkitd came with the package;</li>
+<li>after <code>systemctl stop ttp-tor</code>, the watchdog restarted Tor and no killswitch
+   engaged;</li>
+<li>as a control, with polkit masked the same fault ends in the killswitch.</li>
+</ol>
+<p>The chaos sweep counts a killswitch as contained, so it cannot tell a healed
+Tor from a refused restart; this scenario can:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>packaging/build_deb.sh
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="nv">VM_WORK</span><span class="o">=</span>~/.cache/ttp-heal-vm<span class="w"> </span>scripts/vm/lifecycle/heal.sh<span class="w"> </span>packaging/transparent-tor-proxy_*_all.deb
+</span></code></pre></div>
+<p>These scripts run in CI from <code>.github/workflows/lifecycle.yml</code>. See
 <code>docs/security-assessment.md</code> section 4.3 for what it asserts and what it found.</p>
 <h3 id="required-vpn-with-real-tor">Required VPN with real Tor</h3>
 <p><code>scripts/vm/vpn/run.py</code> provisions two fresh Debian 13 cloud VMs. One runs a
@@ -1905,11 +1974,11 @@ SSH exception in the VPN guard.</p>
 <p>Requirements: Python 3.12+, KVM access, <code>qemu-system-x86_64</code>, <code>qemu-img</code>,
 <code>genisoimage</code>, OpenSSH and Internet access from the guests. Supply the official
 Debian 13 genericcloud AMD64 image and its matching published <code>SHA512SUMS</code>:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>target/vpn-qualification
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>python3<span class="w"> </span>scripts/vm/vpn/run.py<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="w">  </span>--base<span class="w"> </span>/path/to/debian-13-genericcloud-amd64.qcow2<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a><span class="w">  </span>--checksums<span class="w"> </span>/path/to/SHA512SUMS<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a><span class="w">  </span>--work<span class="w"> </span>target/vpn-qualification/debian-unique-run
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>mkdir<span class="w"> </span>-p<span class="w"> </span>target/vpn-qualification
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>python3<span class="w"> </span>scripts/vm/vpn/run.py<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>--base<span class="w"> </span>/path/to/debian-13-genericcloud-amd64.qcow2<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span>--checksums<span class="w"> </span>/path/to/SHA512SUMS<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span>--work<span class="w"> </span>target/vpn-qualification/debian-unique-run
 </span></code></pre></div>
 <p>The work directory must not exist. The base image is read-only and its checksum
 is checked before boot; this harness does not authenticate the checksum list's
@@ -2046,16 +2115,16 @@ sessions, Wi-Fi roaming or real provider networks. See the
 native development DEB. The Debian peer remains unchanged. Optional raw UEFI
 code is read-only; its matching variable template is copied per guest. Disks
 preserve the base image's virtual size, including Parrot's 64 GiB Btrfs image.</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a>python3<span class="w"> </span>scripts/vm/vpn/run.py<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a><span class="w">  </span>--base<span class="w"> </span>/path/debian-13-genericcloud-amd64.qcow2<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="w">  </span>--checksums<span class="w"> </span>/path/debian/SHA512SUMS<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a><span class="w">  </span>--client-base<span class="w"> </span>/path/parrot-prepared/disk.qcow2<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a><span class="w">  </span>--client-checksums<span class="w"> </span>/path/parrot-prepared/SHA512SUMS<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="w">  </span>--client-os<span class="w"> </span>parrot<span class="w"> </span>--client-memory<span class="w"> </span><span class="m">3072</span><span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-7"><a id="__codelineno-6-7" name="__codelineno-6-7" href="#__codelineno-6-7"></a><span class="w">  </span>--client-firmware-code<span class="w"> </span>/path/OVMF_CODE.fd<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-8"><a id="__codelineno-6-8" name="__codelineno-6-8" href="#__codelineno-6-8"></a><span class="w">  </span>--client-firmware-vars<span class="w"> </span>/path/OVMF_VARS.fd<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-9"><a id="__codelineno-6-9" name="__codelineno-6-9" href="#__codelineno-6-9"></a><span class="w">  </span>--client-deb<span class="w"> </span>packaging/transparent-tor-proxy_0.5.1_all.deb<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-6-10"><a id="__codelineno-6-10" name="__codelineno-6-10" href="#__codelineno-6-10"></a><span class="w">  </span>--require-apparmor<span class="w"> </span>--work<span class="w"> </span>/path/new-parrot-run
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>python3<span class="w"> </span>scripts/vm/vpn/run.py<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">  </span>--base<span class="w"> </span>/path/debian-13-genericcloud-amd64.qcow2<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="w">  </span>--checksums<span class="w"> </span>/path/debian/SHA512SUMS<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-4"><a id="__codelineno-7-4" name="__codelineno-7-4" href="#__codelineno-7-4"></a><span class="w">  </span>--client-base<span class="w"> </span>/path/parrot-prepared/disk.qcow2<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-5"><a id="__codelineno-7-5" name="__codelineno-7-5" href="#__codelineno-7-5"></a><span class="w">  </span>--client-checksums<span class="w"> </span>/path/parrot-prepared/SHA512SUMS<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-6"><a id="__codelineno-7-6" name="__codelineno-7-6" href="#__codelineno-7-6"></a><span class="w">  </span>--client-os<span class="w"> </span>parrot<span class="w"> </span>--client-memory<span class="w"> </span><span class="m">3072</span><span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-7"><a id="__codelineno-7-7" name="__codelineno-7-7" href="#__codelineno-7-7"></a><span class="w">  </span>--client-firmware-code<span class="w"> </span>/path/OVMF_CODE.fd<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-8"><a id="__codelineno-7-8" name="__codelineno-7-8" href="#__codelineno-7-8"></a><span class="w">  </span>--client-firmware-vars<span class="w"> </span>/path/OVMF_VARS.fd<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-9"><a id="__codelineno-7-9" name="__codelineno-7-9" href="#__codelineno-7-9"></a><span class="w">  </span>--client-deb<span class="w"> </span>packaging/transparent-tor-proxy_0.5.2_all.deb<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-7-10"><a id="__codelineno-7-10" name="__codelineno-7-10" href="#__codelineno-7-10"></a><span class="w">  </span>--require-apparmor<span class="w"> </span>--work<span class="w"> </span>/path/new-parrot-run
 </span></code></pre></div>
 <p>The DEB filename carries the version in <code>pyproject.toml</code>. This command does not
 publish a package or tag. Build the current working tree with
@@ -2096,8 +2165,8 @@ each frame, sufficient to inspect the DHCP exchange; treat them as test data.</p
 <hr />
 <h2 id="4-executing-watchdog-chaos-monkey-testing">4. Executing Watchdog Chaos Monkey Testing</h2>
 <p>The Watchdog Chaos Monkey suite simulates live system faults, abrupt process terminations, table deletions, and <code>/etc/resolv.conf</code> target modifications while TTP is active:</p>
-<div class="language-bash highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="c1"># Execute full Watchdog fault injection suite</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>make<span class="w"> </span>chaos-monkey
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="c1"># Execute full Watchdog fault injection suite</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a>make<span class="w"> </span>chaos-monkey
 </span></code></pre></div>
 <p>The VM wrapper observes all eight injections continuously on TCP, UDP and DNS
 in both families, including the interval before recovery audits. It retains
