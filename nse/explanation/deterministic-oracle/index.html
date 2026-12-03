@@ -1704,6 +1704,12 @@ problems and want different fixes.</p>
 <li>a trace id that reached the user ruleset but produced <strong>no</strong> verdict is
   omitted. That makes the observed count differ from the expected count, which
   is an oracle error — deliberately, rather than being rounded up to a pass.</li>
+<li>a stimulus's trace id that <strong>another packet reused</strong> is an oracle error.
+  The kernel derives a trace id from the address of the packet's buffer, which
+  is soon reused, so two packets can share one. A packet enters each base chain
+  once, so a trace id that enters the same chain twice belongs to two packets.
+  Under a stimulus's id, the other packet's verdict would count as the
+  stimulus's, and its <code>DROP</code> would win.</li>
 </ul>
 <p><code>REJECT</code> is indistinguishable from <code>DROP</code> in the reduced stream, so an
 expectation of <code>REJECT</code> is compared as <code>DROP</code>.</p>
@@ -1739,6 +1745,10 @@ instrument itself:</p>
 <tr>
 <td style="text-align: left;">Count check (CLI)</td>
 <td style="text-align: left;">One verdict per expected stimulus, no more and no fewer.</td>
+</tr>
+<tr>
+<td style="text-align: left;">Trace id reuse</td>
+<td style="text-align: left;">No other packet shared a stimulus's trace id, so its verdicts are its own.</td>
 </tr>
 </tbody>
 </table>

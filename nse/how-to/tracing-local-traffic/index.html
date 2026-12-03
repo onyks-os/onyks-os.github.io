@@ -1655,6 +1655,17 @@ background traffic does not count as proof:</p>
 <p><code>readiness.without(events)</code> drops every trace that touched the canary,
 including traces whose lines arrived after readiness was decided. Give the
 canary a destination that nothing else in the test uses.</p>
+<p><strong>Before trusting an absence, check <code>readiness.shared(events)</code>.</strong> The kernel
+derives a trace id from the packet buffer's address, which is soon reused, so
+another packet can carry the canary's trace id. <code>without()</code> then drops that
+packet's traces with the canary's, and they cannot be told apart.
+<code>shared(events)</code> names each canary trace id that also carried a packet the
+canary does not match. While it is not empty, "no drop was traced" is not
+evidence:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">subject</span> <span class="o">=</span> <span class="n">readiness</span><span class="o">.</span><span class="n">without</span><span class="p">(</span><span class="n">events</span><span class="p">)</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="k">assert</span> <span class="ow">not</span> <span class="n">readiness</span><span class="o">.</span><span class="n">shared</span><span class="p">(</span><span class="n">events</span><span class="p">),</span> <span class="n">readiness</span><span class="o">.</span><span class="n">shared</span><span class="p">(</span><span class="n">events</span><span class="p">)</span>
+</span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="k">assert</span> <span class="ow">not</span> <span class="p">[</span><span class="n">e</span> <span class="k">for</span> <span class="n">e</span> <span class="ow">in</span> <span class="n">subject</span> <span class="k">if</span> <span class="n">e</span><span class="o">.</span><span class="n">type</span> <span class="o">==</span> <span class="s2">"match"</span> <span class="ow">and</span> <span class="s2">"drop"</span> <span class="ow">in</span> <span class="p">(</span><span class="n">e</span><span class="o">.</span><span class="n">rule_text</span> <span class="ow">or</span> <span class="s2">""</span><span class="p">)]</span>
+</span></code></pre></div>
 <p>An attempt that <code>could_not_run</code> is not a canary: it is listed in
 <code>readiness.problems</code>, and it never counts as proof. If the monitor died, its
 health errors are listed too. When readiness is not proven, the harvester also
