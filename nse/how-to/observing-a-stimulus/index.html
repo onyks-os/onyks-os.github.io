@@ -1007,6 +1007,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../ordering/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Prove Nothing Escaped Before X
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../packet-shapes/" class="md-nav__link">
         
   
@@ -1634,7 +1662,7 @@ failing, not the firewall working. <code>nse.observe()</code> runs a
 <th>Source</th>
 <th><code>True</code></th>
 <th><code>False</code></th>
-<th><code>None</code> (unknown)</th>
+<th><code>UNKNOWN</code></th>
 </tr>
 </thead>
 <tbody>
@@ -1668,45 +1696,46 @@ failing, not the firewall working. <code>nse.observe()</code> runs a
 </tr>
 </tbody>
 </table>
-<p><code>None</code> is the instrument saying it cannot vouch for the absence. A test must
-never read it as <code>False</code>: <code>assert not seen.on_wire</code> passes on <code>None</code>, so assert
-<code>seen.on_wire is False</code>.</p>
+<p><code>nse.UNKNOWN</code> is the instrument saying it cannot vouch for the absence. It is
+neither true nor false: reading it as a bool raises <code>nse.InconclusiveError</code>, so
+<code>assert not seen.on_wire</code> fails on it instead of passing. Assert
+<code>seen.on_wire is False</code> to say what you mean, and test for the third case with
+<code>seen.on_wire is UNKNOWN</code>. A stimulus's <code>connected</code> (TCP) works the same way.</p>
 <hr />
 <h2 id="a-worked-example-blocked-and-provably-so">A worked example: blocked, and provably so</h2>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse</span><span class="w"> </span><span class="kn">import</span> <span class="n">NetnsController</span><span class="p">,</span> <span class="n">ProcessIdentity</span><span class="p">,</span> <span class="n">receivers</span><span class="p">,</span> <span class="n">stimuli</span>
-</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse.core.rule_engine</span><span class="w"> </span><span class="kn">import</span> <span class="n">RuleEngine</span>
-</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>
-</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="n">DROP_NOBODY</span> <span class="o">=</span> <span class="s2">"""</span>
-</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s2">table inet egress {</span>
-</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s2">    chain out {</span>
-</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="s2">        type filter hook output priority 0; policy accept;</span>
-</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="s2">        meta skuid 65534 drop</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="s2">    }</span>
-</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="s2">}</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a><span class="s2">"""</span>
-</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
-</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">test_nobody_cannot_reach_the_host</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="n">controller</span> <span class="o">=</span> <span class="n">NetnsController</span><span class="p">()</span>
-</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>    <span class="k">async</span> <span class="k">with</span> <span class="n">controller</span><span class="o">.</span><span class="n">create_namespace</span><span class="p">(</span><span class="s2">"nse_obs"</span><span class="p">,</span> <span class="n">isolated_host</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">ns</span><span class="p">:</span>
-</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>        <span class="n">RuleEngine</span><span class="p">()</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">DROP_NOBODY</span><span class="p">,</span> <span class="n">ns</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
-</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>        <span class="n">probe</span> <span class="o">=</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">tcp_round_trip</span><span class="p">(</span><span class="s2">"10.0.1.1"</span><span class="p">,</span> <span class="mi">9999</span><span class="p">)</span>
-</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>
-</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>        <span class="k">async</span> <span class="k">with</span> <span class="k">await</span> <span class="n">receivers</span><span class="o">.</span><span class="n">tcp_echo</span><span class="p">(</span><span class="s2">"10.0.1.1"</span><span class="p">,</span> <span class="mi">9999</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">host</span><span class="p">)</span> <span class="k">as</span> <span class="n">echo</span><span class="p">:</span>
-</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>            <span class="c1"># Positive control: another user, the same path, the same instruments.</span>
-</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>            <span class="n">control</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">observe</span><span class="p">(</span>
-</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>                <span class="n">ns</span><span class="p">,</span> <span class="n">probe</span><span class="p">,</span> <span class="n">identity</span><span class="o">=</span><span class="n">ProcessIdentity</span><span class="p">(</span><span class="n">uid</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">gid</span><span class="o">=</span><span class="mi">1000</span><span class="p">),</span> <span class="n">receiver</span><span class="o">=</span><span class="n">echo</span>
-</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>            <span class="p">)</span>
-</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>            <span class="n">blocked</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">observe</span><span class="p">(</span>
-</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>                <span class="n">ns</span><span class="p">,</span> <span class="n">probe</span><span class="p">,</span> <span class="n">identity</span><span class="o">=</span><span class="n">ProcessIdentity</span><span class="p">(</span><span class="n">uid</span><span class="o">=</span><span class="mi">65534</span><span class="p">,</span> <span class="n">gid</span><span class="o">=</span><span class="mi">65534</span><span class="p">),</span> <span class="n">receiver</span><span class="o">=</span><span class="n">echo</span>
-</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>            <span class="p">)</span>
-</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>
-</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="k">assert</span> <span class="n">control</span><span class="o">.</span><span class="n">on_wire</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">,</span> <span class="n">control</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
-</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="k">assert</span> <span class="n">control</span><span class="o">.</span><span class="n">received</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">,</span> <span class="n">control</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
-</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>    <span class="k">assert</span> <span class="n">control</span><span class="o">.</span><span class="n">reply_on_wire</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">,</span> <span class="n">control</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
-</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>
-</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    <span class="k">assert</span> <span class="n">blocked</span><span class="o">.</span><span class="n">on_wire</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">,</span> <span class="n">blocked</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>    <span class="c1"># not None: a complete window</span>
-</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    <span class="k">assert</span> <span class="n">blocked</span><span class="o">.</span><span class="n">received</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">,</span> <span class="n">blocked</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>   <span class="c1"># not None: a complete log</span>
-</span><span id="__span-0-34"><a id="__codelineno-0-34" name="__codelineno-0-34" href="#__codelineno-0-34"></a>    <span class="k">assert</span> <span class="n">blocked</span><span class="o">.</span><span class="n">contradictions</span><span class="p">()</span> <span class="o">==</span> <span class="p">[],</span> <span class="n">blocked</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse</span><span class="w"> </span><span class="kn">import</span> <span class="n">NetnsController</span><span class="p">,</span> <span class="n">ProcessIdentity</span><span class="p">,</span> <span class="n">RuleEngine</span><span class="p">,</span> <span class="n">receivers</span><span class="p">,</span> <span class="n">stimuli</span>
+</span><span id="__span-0-2"><a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>
+</span><span id="__span-0-3"><a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a><span class="n">DROP_NOBODY</span> <span class="o">=</span> <span class="s2">"""</span>
+</span><span id="__span-0-4"><a id="__codelineno-0-4" name="__codelineno-0-4" href="#__codelineno-0-4"></a><span class="s2">table inet egress {</span>
+</span><span id="__span-0-5"><a id="__codelineno-0-5" name="__codelineno-0-5" href="#__codelineno-0-5"></a><span class="s2">    chain out {</span>
+</span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="s2">        type filter hook output priority 0; policy accept;</span>
+</span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a><span class="s2">        meta skuid 65534 drop</span>
+</span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="s2">    }</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a><span class="s2">}</span>
+</span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a><span class="s2">"""</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>
+</span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a><span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">test_nobody_cannot_reach_the_host</span><span class="p">()</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a>    <span class="n">controller</span> <span class="o">=</span> <span class="n">NetnsController</span><span class="p">()</span>
+</span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a>    <span class="k">async</span> <span class="k">with</span> <span class="n">controller</span><span class="o">.</span><span class="n">create_namespace</span><span class="p">(</span><span class="s2">"nse_obs"</span><span class="p">,</span> <span class="n">isolated_host</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="k">as</span> <span class="n">ns</span><span class="p">:</span>
+</span><span id="__span-0-15"><a id="__codelineno-0-15" name="__codelineno-0-15" href="#__codelineno-0-15"></a>        <span class="n">RuleEngine</span><span class="p">()</span><span class="o">.</span><span class="n">load</span><span class="p">(</span><span class="n">DROP_NOBODY</span><span class="p">,</span> <span class="n">ns</span><span class="o">.</span><span class="n">name</span><span class="p">)</span>
+</span><span id="__span-0-16"><a id="__codelineno-0-16" name="__codelineno-0-16" href="#__codelineno-0-16"></a>        <span class="n">probe</span> <span class="o">=</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">tcp_round_trip</span><span class="p">(</span><span class="s2">"10.0.1.1"</span><span class="p">,</span> <span class="mi">9999</span><span class="p">)</span>
+</span><span id="__span-0-17"><a id="__codelineno-0-17" name="__codelineno-0-17" href="#__codelineno-0-17"></a>
+</span><span id="__span-0-18"><a id="__codelineno-0-18" name="__codelineno-0-18" href="#__codelineno-0-18"></a>        <span class="k">async</span> <span class="k">with</span> <span class="k">await</span> <span class="n">receivers</span><span class="o">.</span><span class="n">tcp_echo</span><span class="p">(</span><span class="s2">"10.0.1.1"</span><span class="p">,</span> <span class="mi">9999</span><span class="p">)</span><span class="o">.</span><span class="n">start</span><span class="p">(</span><span class="n">ns</span><span class="o">.</span><span class="n">host</span><span class="p">)</span> <span class="k">as</span> <span class="n">echo</span><span class="p">:</span>
+</span><span id="__span-0-19"><a id="__codelineno-0-19" name="__codelineno-0-19" href="#__codelineno-0-19"></a>            <span class="c1"># Positive control: another user, the same path, the same instruments.</span>
+</span><span id="__span-0-20"><a id="__codelineno-0-20" name="__codelineno-0-20" href="#__codelineno-0-20"></a>            <span class="n">control</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">observe</span><span class="p">(</span>
+</span><span id="__span-0-21"><a id="__codelineno-0-21" name="__codelineno-0-21" href="#__codelineno-0-21"></a>                <span class="n">ns</span><span class="p">,</span> <span class="n">probe</span><span class="p">,</span> <span class="n">identity</span><span class="o">=</span><span class="n">ProcessIdentity</span><span class="p">(</span><span class="n">uid</span><span class="o">=</span><span class="mi">1000</span><span class="p">,</span> <span class="n">gid</span><span class="o">=</span><span class="mi">1000</span><span class="p">),</span> <span class="n">receiver</span><span class="o">=</span><span class="n">echo</span>
+</span><span id="__span-0-22"><a id="__codelineno-0-22" name="__codelineno-0-22" href="#__codelineno-0-22"></a>            <span class="p">)</span>
+</span><span id="__span-0-23"><a id="__codelineno-0-23" name="__codelineno-0-23" href="#__codelineno-0-23"></a>            <span class="n">blocked</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">observe</span><span class="p">(</span>
+</span><span id="__span-0-24"><a id="__codelineno-0-24" name="__codelineno-0-24" href="#__codelineno-0-24"></a>                <span class="n">ns</span><span class="p">,</span> <span class="n">probe</span><span class="p">,</span> <span class="n">identity</span><span class="o">=</span><span class="n">ProcessIdentity</span><span class="p">(</span><span class="n">uid</span><span class="o">=</span><span class="mi">65534</span><span class="p">,</span> <span class="n">gid</span><span class="o">=</span><span class="mi">65534</span><span class="p">),</span> <span class="n">receiver</span><span class="o">=</span><span class="n">echo</span>
+</span><span id="__span-0-25"><a id="__codelineno-0-25" name="__codelineno-0-25" href="#__codelineno-0-25"></a>            <span class="p">)</span>
+</span><span id="__span-0-26"><a id="__codelineno-0-26" name="__codelineno-0-26" href="#__codelineno-0-26"></a>
+</span><span id="__span-0-27"><a id="__codelineno-0-27" name="__codelineno-0-27" href="#__codelineno-0-27"></a>    <span class="k">assert</span> <span class="n">control</span><span class="o">.</span><span class="n">on_wire</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">,</span> <span class="n">control</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
+</span><span id="__span-0-28"><a id="__codelineno-0-28" name="__codelineno-0-28" href="#__codelineno-0-28"></a>    <span class="k">assert</span> <span class="n">control</span><span class="o">.</span><span class="n">received</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">,</span> <span class="n">control</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
+</span><span id="__span-0-29"><a id="__codelineno-0-29" name="__codelineno-0-29" href="#__codelineno-0-29"></a>    <span class="k">assert</span> <span class="n">control</span><span class="o">.</span><span class="n">reply_on_wire</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">,</span> <span class="n">control</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
+</span><span id="__span-0-30"><a id="__codelineno-0-30" name="__codelineno-0-30" href="#__codelineno-0-30"></a>
+</span><span id="__span-0-31"><a id="__codelineno-0-31" name="__codelineno-0-31" href="#__codelineno-0-31"></a>    <span class="k">assert</span> <span class="n">blocked</span><span class="o">.</span><span class="n">on_wire</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">,</span> <span class="n">blocked</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>    <span class="c1"># not UNKNOWN: a complete window</span>
+</span><span id="__span-0-32"><a id="__codelineno-0-32" name="__codelineno-0-32" href="#__codelineno-0-32"></a>    <span class="k">assert</span> <span class="n">blocked</span><span class="o">.</span><span class="n">received</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">,</span> <span class="n">blocked</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>   <span class="c1"># not UNKNOWN: a complete log</span>
+</span><span id="__span-0-33"><a id="__codelineno-0-33" name="__codelineno-0-33" href="#__codelineno-0-33"></a>    <span class="k">assert</span> <span class="n">blocked</span><span class="o">.</span><span class="n">contradictions</span><span class="p">()</span> <span class="o">==</span> <span class="p">[],</span> <span class="n">blocked</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
 </span></code></pre></div>
 <p>By default the capture is on the sandbox's host end (<code>ns.ext_iface</code> in
 <code>ns.ext_netns</code>). Pass <code>iface=</code>, <code>netns=</code> or <code>capture_filter=</code> to change it, and
@@ -1750,7 +1779,7 @@ the <strong>same</strong> capture window.</p>
 </span><span id="__span-1-9"><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a><span class="k">assert</span> <span class="n">seen</span><span class="o">.</span><span class="n">on_wire</span> <span class="ow">is</span> <span class="kc">False</span><span class="p">,</span> <span class="n">seen</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
 </span></code></pre></div>
 <p>Unless the canary was seen on the wire, no absence is <code>False</code>: <code>on_wire</code>,
-<code>reply_on_wire</code> and the other unseen facts become <code>None</code>, and <code>describe()</code>
+<code>reply_on_wire</code> and the other unseen facts become <code>UNKNOWN</code>, and <code>describe()</code>
 says <code>canary: NOT seen</code>. A capture that stopped reading, or never watched the
 traffic's link, cannot vouch for a silence it did not observe. The
 <a href="../beacons/">beacons</a> prove the same thing at the link level, and the two
