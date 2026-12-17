@@ -1862,8 +1862,8 @@ nothing.</p>
 </span><span id="__span-2-3"><a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a><span class="p">)</span>
 </span></code></pre></div>
 <p><code>from_pcap</code> returns the report and the decoded packets, decoded according to
-the file's link type. Beacon frames go to <code>report.beacons_seen</code> and never into
-the packets.</p>
+the file's link type. Beacon frames go to <code>report.beacons_seen</code> (only those
+of <code>expected_beacons</code>, when given) and never into the packets.</p>
 <p><strong>Memory stays bounded with <code>keep</code>.</strong> The file is read one record at a time.
 <code>keep</code>, given each decoded packet (with its <code>time</code>), says which ones to
 return, so a capture of a whole VM run costs the memory of the packets kept,
@@ -2134,8 +2134,6 @@ the log started after the logged one before it, and gets that one's bound.</p>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="https://unpkg.com/mermaid@10/dist/mermaid.min.js"></script>
       
         <script src="../../javascripts/mermaid_init.js"></script>
       

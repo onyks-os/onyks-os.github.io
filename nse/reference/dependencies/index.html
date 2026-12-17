@@ -1736,6 +1736,13 @@ using the resolver, rather than editing their pins independently:</p>
 <div class="language-bash highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a>pip-compile<span class="w"> </span>--upgrade-package<span class="w"> </span>pydantic<span class="w"> </span>--upgrade-package<span class="w"> </span>pydantic-core<span class="w"> </span><span class="se">\</span>
 </span><span id="__span-1-2"><a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="w">    </span>--output-file<span class="o">=</span>requirements.txt<span class="w"> </span>pyproject.toml
 </span></code></pre></div>
+<p><code>requirements-dev.txt</code> pins the development and release tools, with their
+hashes and the build backend, for Python 3.12. The release workflow installs
+only from it, and builds NSE with that backend rather than one fetched at build
+time. After changing <code>[dev]</code> or <code>[cli]</code>, compile it again with Python 3.12:</p>
+<div class="language-bash highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a>pip-compile<span class="w"> </span>--allow-unsafe<span class="w"> </span>--build-deps-for<span class="o">=</span>wheel<span class="w"> </span>--extra<span class="o">=</span>cli<span class="w"> </span>--extra<span class="o">=</span>dev<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="w">    </span>--generate-hashes<span class="w"> </span>--output-file<span class="o">=</span>requirements-dev.txt<span class="w"> </span>--strip-extras<span class="w"> </span>pyproject.toml
+</span></code></pre></div>
 <p><code>pip-compile</code> is provided by the separate <code>pip-tools</code> maintenance tool.
 Dependabot groups these two packages. In addition to the Python 3.10–3.13 unit
 matrix using the declared ranges, CI installs the runtime pins on Python 3.10
@@ -1869,8 +1876,6 @@ tested against.</p>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="https://unpkg.com/mermaid@10/dist/mermaid.min.js"></script>
       
         <script src="../../javascripts/mermaid_init.js"></script>
       

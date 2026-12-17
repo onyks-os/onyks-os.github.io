@@ -1675,8 +1675,13 @@ another after it was demonstrably reading across the window.</p>
 <p><code>mark()</code> sends the frame and records it as expected. The report then lists:</p>
 <ul>
 <li><code>beacons_expected</code>: every beacon sent for this capture;</li>
-<li><code>beacons_seen</code>: every beacon frame the capture read, with its time and
-  position among the frames;</li>
+<li><code>beacons_seen</code>: the frames of the expected beacons the capture read, with
+  their time and position among the frames (every beacon frame when none is
+  expected);</li>
+<li><code>beacons_unexpected</code>: how many beacon frames carried a token no expected
+  beacon has. Anything on the link can send one, and its bytes are not
+  judged, so <code>exposure()</code> and <code>ordering()</code> are inconclusive while it is
+  above zero. Call <code>expect()</code> for a beacon another capture sent;</li>
 <li><code>beacons_missing</code>: the labels of expected beacons that were not seen.</li>
 </ul>
 <p><strong>A missing beacon makes the window incomplete:</strong> <code>window_complete</code> is <code>False</code>.
@@ -1842,8 +1847,6 @@ must not pass on what it truncated.</p>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="https://unpkg.com/mermaid@10/dist/mermaid.min.js"></script>
       
         <script src="../../javascripts/mermaid_init.js"></script>
       

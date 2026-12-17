@@ -1450,6 +1450,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#310-2026-12-17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        [3.1.0] - 2026-12-17
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[3.1.0] - 2026-12-17">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#300-2026-12-12" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2018,7 +2046,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -2437,6 +2465,34 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#310-2026-12-17" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        [3.1.0] - 2026-12-17
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="[3.1.0] - 2026-12-17">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#security" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Security
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#300-2026-12-12" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -3005,7 +3061,7 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
-  <a href="#security" class="md-nav__link">
+  <a href="#security_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Security
@@ -3377,6 +3433,76 @@
 <p>All notable changes to the Network Sandbox Engine (NSE) project are documented in this file.</p>
 <p>The format follows <a href="https://keepachangelog.com/en/1.0.0/">Keep a Changelog</a>. This project adheres to <a href="https://semver.org/spec/v2.0.0.html">Semantic Versioning</a>.</p>
 <hr />
+<h2 id="310-2026-12-17">[3.1.0] - 2026-12-17</h2>
+<h3 id="security">Security</h3>
+<ul>
+<li>The mock listener and the Scapy injection child, which NSE starts as root,
+  now run Python in isolated mode (<code>-I</code>), as the beacon and stimulus agents
+  already did: a module in the working directory can no longer shadow <code>nse</code>,
+  Scapy or the standard library in a root process.</li>
+<li>Findings of an external security review, at medium severity:</li>
+<li>The release job installs its tools from a hash-locked
+    <code>requirements-dev.txt</code>, builds with the locked setuptools, and runs the
+    SBOM tool (an exact cdxgen version) in a job of its own with no write or
+    signing permission, so it cannot touch what is signed.</li>
+<li>Topology subnets must be private (or link-local) ranges of at most /8
+    (IPv4) or /16 (IPv6): a public one would take host traffic into the
+    sandbox, because only the default route covered it.</li>
+<li><code>exposure()</code>: a later IP fragment inherits its first fragment's allowance
+    only inside that allowance's window. A <code>dns_name</code> allowance takes only a
+    plain query for that name in the frame's own UDP or TCP payload (one
+    question, read from the wire labels), not extra questions, trailing data
+    or a query inside a tunnel. <strong>These can turn a pass into a fail.</strong></li>
+<li>The in-sandbox agents make themselves non-dumpable, so code with their
+    UID cannot reach their output or memory. A probe report must be one line,
+    and a stream log with a line after its end, attempts that go back in time
+    or output held open is not complete.</li>
+<li>A ruleset with <code>include</code> is refused before nft runs: as root it read the
+    named host file and echoed it in its errors.</li>
+<li>nft's notice that it lost trace events is a health error, not noise.</li>
+<li><code>Machine.mark()</code> refuses a beacon other than the one the host drew.</li>
+<li>Findings of the same review, at low severity:</li>
+<li>Release, docs, fuzzing and mutation jobs install their tools by hash from
+    <code>requirements-dev.txt</code>. The docs site is built in a job without the site
+    token, the issue-writing steps run in jobs that install nothing, and the
+    TestPyPI smoke test takes only NSE from TestPyPI (<code>--no-deps</code>).</li>
+<li>The docs site loads an exact mermaid version with a Subresource Integrity
+    hash, not the moving <code>mermaid@10</code>.</li>
+<li>A process started with a reduced <code>identity</code> and no <code>env</code> gets only <code>PATH</code>,
+    <code>LANG</code>, <code>LC_ALL</code>, <code>TZ</code> and its user's <code>HOME</code>, not NSE's environment.</li>
+<li>Beacon frames: one that carries data after its label is traffic, judged
+    like any frame. When beacons are expected, <code>beacons_seen</code> holds only
+    theirs (so a forged beacon no longer moves a <code>ClockMap</code>), and the others
+    are counted in the new <code>CaptureReport.beacons_unexpected</code>, which makes
+    <code>exposure()</code> and <code>ordering()</code> inconclusive. At most 4096 beacon frames
+    are kept per capture; more is a capture error.</li>
+<li><code>Machine</code>: a guest-agent call has one deadline, which a guest sending
+    other lines cannot extend; <code>copy_from_machine()</code> stops at <code>max_bytes</code>
+    (1 GiB by default); <code>verify_image()</code> refuses MD5 and SHA-1 and an image
+    or folder another user can change.</li>
+<li>A receiver's UDP log is not complete once its socket dropped datagrams.</li>
+<li>A pcap record claiming more than 1 MiB is a damaged file, not a read.</li>
+<li>A stream log with a sequence number or attempt count far beyond its own
+    size is not complete.</li>
+<li>A canary trace that arrives after its probe ended is still a canary, not
+    a verdict on the stimuli.</li>
+<li><code>SECURITY.md</code> lists two accepted risks: a sandboxed process that leaves
+    through an unprivileged user namespace outlives the teardown, and QEMU
+    reopens the image path that <code>verify_image()</code> checked.</li>
+<li>The readers of what the agents in a sandbox print (a receiver's log, a
+  probe's report, a stream's log) are now fuzzed with the other parsers.
+  Fuzzing found one crash: a stream log whose <code>end</code> line had an unknown
+  reason, or whose <code>started</code> line had a <code>boot_id</code> that is not a string,
+  raised a validation error instead of making the log incomplete.</li>
+<li>A new import contract keeps the pure modules (<code>nse.formats</code>, <code>nse.models</code>,
+  <code>classifier</code>, <code>ordering</code>, <code>exposure</code>, the verdict code) from importing
+  <code>subprocess</code>, <code>socket</code>, <code>ctypes</code> or the process and namespace code.</li>
+<li>The release workflow runs the tests and the build in a job with a
+  read-only token. The job that signs and publishes the GitHub Release runs
+  no code from the repository or its dependencies.</li>
+<li>Release artifacts now carry SLSA build provenance, which
+  <code>gh attestation verify</code> checks; see <code>docs/verification.md</code>.</li>
+</ul>
 <h2 id="300-2026-12-12">[3.0.0] - 2026-12-12</h2>
 <h3 id="breaking-changes">⚠️ Breaking Changes</h3>
 <ul>
@@ -4403,7 +4529,7 @@ assumption that the merged fix was the installed one. A fix that exists only on
 <hr />
 <h2 id="211-2026-09-10">[2.1.1] - 2026-09-10</h2>
 <p>Security: the engine no longer resolves a root-executed binary through <code>$PATH</code>.</p>
-<h3 id="security">Security</h3>
+<h3 id="security_1">Security</h3>
 <ul>
 <li><strong>PATH hijacking closed.</strong> NSE creates network namespaces and reads kernel
   trace events, so it runs as root - and it invoked <code>ip</code>, <code>nft</code> and <code>nsenter</code>
@@ -4772,8 +4898,6 @@ result compatible with a blind instrument.</p>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="https://unpkg.com/mermaid@10/dist/mermaid.min.js"></script>
       
         <script src="../../javascripts/mermaid_init.js"></script>
       

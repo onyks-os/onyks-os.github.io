@@ -1840,7 +1840,10 @@ covers processes NSE started, anything they left behind (even detached with
   the namespace itself is the record.</li>
 <li><strong>Refusal:</strong> NSE's own network namespace and PID 1's are never swept.</li>
 <li><strong>Outside the boundary:</strong> a process that moved itself to another network
-  namespace, which requires <code>CAP_SYS_ADMIN</code>.</li>
+  namespace and left its process group. Where unprivileged user namespaces are
+  allowed, any UID can do so (<code>unshare -Urn</code>, <code>setsid</code>), and such a process
+  outlives the teardown: an accepted risk, see
+  <a href="https://github.com/onyks-os/NetworkSandboxEngine/blob/main/SECURITY.md#accepted-risks">SECURITY.md</a>.</li>
 </ul>
 <p>Managed processes (<code>start_process()</code>) are additionally stopped as a process
 group, with a verified identity; see
@@ -1924,8 +1927,6 @@ reused names, corrupt records, concurrent recoverers and fork inheritance.</p>
     
     
       <script src="../../assets/javascripts/bundle.a5f9d56c.min.js"></script>
-      
-        <script src="https://unpkg.com/mermaid@10/dist/mermaid.min.js"></script>
       
         <script src="../../javascripts/mermaid_init.js"></script>
       
