@@ -1027,6 +1027,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#frames-without-scapy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frames without Scapy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#unparsed-means-inconclusive" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1626,6 +1637,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#frames-without-scapy" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Frames without Scapy
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#unparsed-means-inconclusive" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1848,13 +1870,30 @@ local conntrack) cuts the datagram the same way.</p>
 <td><code>vlan_ids</code></td>
 <td>802.1Q and 802.1ad tags it read through</td>
 </tr>
+<tr>
+<td><code>carried</code></td>
+<td>What the transport carries: the TCP or UDP payload, or the whole ICMP message, cut where the packet's own length fields end it. <code>None</code> for a non-first fragment, a header length below its minimum, or another protocol</td>
+</tr>
 </tbody>
 </table>
 <p>A non-first fragment has <code>kind</code> set to its protocol, but no ports and no
 flags, because its bytes are data. Scapy's dissection decodes them as a
-header; <code>classify()</code> reads the bytes itself and does not.
+header; <code>classify()</code> reads the bytes itself and does not. NSE finds its own
+probes and reads DNS questions with this reader as well, so a frame it cannot
+read matches no probe.
 <code>fragments_overlap(classes)</code> says whether fragments of one datagram cover the
 same bytes.</p>
+<h3 id="frames-without-scapy">Frames without Scapy</h3>
+<p><code>PCAPAsserter.stop_frames()</code> and <code>CaptureReport.from_pcap(path, dissect=False)</code>
+return each frame as an <code>nse.Frame</code>: its bytes, with <code>time</code>, <code>nse_index</code> and
+<code>link_type</code>. Scapy never dissects them. <code>classify()</code> reads a frame with its own
+link type, and <code>observe()</code>, <code>correlate()</code>, <code>exposure()</code>, <code>ordering()</code> and
+<code>shape_absent()</code> take frames wherever they take Scapy packets, with the same
+verdicts (a <code>keep=</code> callable then receives frames). Use them when the frames come from code you do not trust and you do
+not need Scapy's layers.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">frames</span> <span class="o">=</span> <span class="k">await</span> <span class="n">capture</span><span class="o">.</span><span class="n">stop_frames</span><span class="p">()</span>
+</span><span id="__span-2-2"><a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a><span class="n">verdict</span> <span class="o">=</span> <span class="n">exposure</span><span class="p">(</span><span class="k">await</span> <span class="n">capture</span><span class="o">.</span><span class="n">stop_report</span><span class="p">(),</span> <span class="n">frames</span><span class="p">,</span> <span class="n">allowances</span><span class="p">)</span>
+</span></code></pre></div>
 <h3 id="unparsed-means-inconclusive">Unparsed means inconclusive</h3>
 <p><code>classify()</code> returns <code>kind="unparsed"</code> with a <code>reason</code> for anything it cannot
 read:</p>
