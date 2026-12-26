@@ -15,7 +15,7 @@
         <link rel="canonical" href="https://onyks-os.github.io/nse/reference/cli/">
       
       
-        <link rel="prev" href="../../explanation/namespace-lifecycle/">
+        <link rel="prev" href="../guarantees/">
       
       
         <link rel="next" href="../api/">
@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item md-tabs__item--active">
-        <a href="./" class="md-tabs__link">
+        <a href="../guarantees/" class="md-tabs__link">
           
   
   
@@ -1216,6 +1216,34 @@
                 
   
   
+  
+  
+    <li class="md-nav__item">
+      <a href="../guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
     
   
   
@@ -1741,8 +1769,10 @@ cleanup is never a pass.</p>
 environment — is <code>nft monitor trace</code> available inside the namespace, does this
 kernel emit a trace format the parser understands — before touching your rules.</p>
 <h3 id="the-json-report-report-dir">The JSON report (<code>--report-dir</code>)</h3>
-<p><code>report.json</code> records the suite file (path and SHA-256), the summary with the
-exit code, and one entry per case:</p>
+<p>The directory is refused when another user put it, or a link on the way to it,
+into a folder that others can write to, such as <code>/tmp</code>.</p>
+<p><code>report.json</code> records the suite file (path, and SHA-256 of the bytes that were
+read), the summary with the exit code, and one entry per case:</p>
 <ul>
 <li><code>status</code>: one of the values below.</li>
 <li><code>expected</code> and <code>observed</code>: the verdicts.</li>

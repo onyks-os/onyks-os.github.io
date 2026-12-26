@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1321,6 +1321,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/cli/" class="md-nav__link">
         
   
@@ -1673,7 +1701,7 @@ blocked everything.</p>
 <hr />
 <h2 id="the-contract">The contract</h2>
 <p>Every run carries its own positive control.</p>
-<pre class="mermaid"><code>graph LR
+<pre class="nse-mermaid"><code>graph LR
     A["Load ruleset&lt;br/&gt;+ nse_trace scaffolding"] --&gt; B["Start&lt;br/&gt;nft monitor trace"]
     B --&gt; C{"Readiness canary&lt;br/&gt;observed?"}
     C --&gt;|no, after N retries| X["ORACLE ERROR&lt;br/&gt;run reports nothing"]

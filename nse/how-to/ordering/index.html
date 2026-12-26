@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1299,6 +1299,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/cli/" class="md-nav__link">
         
   
@@ -1667,8 +1695,12 @@ clocked beacons. This is the setup of
 </span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="n">verdict</span> <span class="o">=</span> <span class="n">ordering</span><span class="p">(</span><span class="n">report</span><span class="p">,</span> <span class="n">packets</span><span class="p">,</span> <span class="n">mark</span><span class="p">,</span> <span class="n">logs</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">clock</span><span class="p">,</span> <span class="n">window</span><span class="o">=</span><span class="p">(</span><span class="n">opened</span><span class="p">,</span> <span class="n">closed</span><span class="p">))</span>
 </span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="k">assert</span> <span class="n">verdict</span><span class="o">.</span><span class="n">status</span> <span class="o">==</span> <span class="s2">"pass"</span><span class="p">,</span> <span class="n">verdict</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
 </span></code></pre></div>
-<p><code>keep</code> selects the stream's frames, for example by MAC, address and port.
-<code>window</code> keeps only the frames read between the two beacons.</p>
+<p><code>keep</code> selects the stream's frames, for example by MAC, address and port. The
+report counts the frames it refused that nobody could read
+(<code>keep_refused_unread</code>), and any makes the verdict inconclusive: one of them may
+be the frame you look for.
+<code>window</code> keeps only the frames read between the two beacons. The event must lie
+between them too, and only attempts made between them count as tests.</p>
 <h2 id="what-the-verdict-says">What the verdict says</h2>
 <p>The clock map places the mark on the capture's clock to within an
 uncertainty. Each frame then falls certainly <strong>before</strong> the event, certainly

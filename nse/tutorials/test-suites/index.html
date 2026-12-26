@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1299,6 +1299,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/cli/" class="md-nav__link">
         
   
@@ -1623,7 +1651,7 @@
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a>        dst_ip: string         # Optional, defaults per topology
 </span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>        src_port: integer      # Optional
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>        dst_port: integer      # Optional
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>        tcp_flags: list        # Optional (e.g. ["S", "A"])
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>        tcp_flags: list        # Optional, defaults to ["S"], a new connection; [] sets none
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>        expected_verdict: ACCEPT | DROP | REJECT   # Optional, defaults to ACCEPT
 </span></code></pre></div>
 <p>Unknown keys — in a case or in a packet — are <strong>rejected</strong>, not defaulted. A

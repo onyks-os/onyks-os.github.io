@@ -307,7 +307,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="reference/cli/" class="md-tabs__link">
+        <a href="reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1303,6 +1303,34 @@
   
   
     <li class="md-nav__item">
+      <a href="reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="reference/cli/" class="md-nav__link">
         
   
@@ -1626,7 +1654,7 @@
 <h2 id="what-is-nse">What is NSE?</h2>
 <p>Network Sandbox Engine (NSE) is a Python library and CLI tool designed for testing, verifying, and debugging Linux <code>nftables</code> firewall rulesets inside ephemeral network namespaces (<code>netns</code>).</p>
 <p>NSE allows security engineers, tool developers, and CI/CD pipelines to validate complex network filtering rulesets <strong>without touching the host firewall or requiring dedicated VMs</strong>. The ruleset under test is loaded only inside the sandbox namespaces. A run does create temporary namespaces, the host end of its veth links with their addresses (or, with <code>isolated_host=True</code>, a namespace of its own for that end), gateway routes to the sandbox subnets, and ownership records under <code>/run/nse</code>. Each is journalled before it is created and removed at teardown, or by recovery after a crash.</p>
-<pre class="mermaid"><code>graph TD
+<pre class="nse-mermaid"><code>graph TD
     subgraph Step1["1. Test Specification"]
         Req["&lt;b&gt;TestRequest&lt;/b&gt;&lt;br/&gt;ruleset + packets + topology"]
     end

@@ -18,7 +18,7 @@
         <link rel="prev" href="../deterministic-oracle/">
       
       
-        <link rel="next" href="../../reference/cli/">
+        <link rel="next" href="../../reference/guarantees/">
       
       
         
@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1192,6 +1192,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-a-run-changes-on-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a run changes on the host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#names-identify-a-family-not-ownership" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1324,6 +1335,34 @@
 
           </label>
           <ul class="md-nav__list" data-md-scrollfix>
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
             
               
                 
@@ -1586,6 +1625,17 @@
     <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
       
         <li class="md-nav__item">
+  <a href="#what-a-run-changes-on-the-host" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        What a run changes on the host
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#names-identify-a-family-not-ownership" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -1675,6 +1725,46 @@
 <p>Each controller owns the resources it creates. A new controller can recover a
 previous run's abandoned resources, but cannot delete another live controller's
 resources merely because their names have an NSE prefix.</p>
+<h2 id="what-a-run-changes-on-the-host">What a run changes on the host</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Changed</th>
+<th style="text-align: left;">Not changed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Network namespaces <code>nse_*</code> (<code>/var/run/netns</code>)</td>
+<td style="text-align: left;">The host's nftables or iptables ruleset</td>
+</tr>
+<tr>
+<td style="text-align: left;">The host end of each veth link (<code>vhr-*</code>), with its addresses</td>
+<td style="text-align: left;">Host sysctls: forwarding and DAD settings are set inside the namespaces. On its own <code>vhr-*</code> interface NSE turns off <code>accept_ra</code> and <code>autoconf</code>, so that the sandbox cannot give the host routes</td>
+</tr>
+<tr>
+<td style="text-align: left;">In the gateway topology, routes to the sandbox subnets via that link</td>
+<td style="text-align: left;">Existing interfaces, addresses and routes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Ownership journals and locks under <code>/run/nse</code></td>
+<td style="text-align: left;">Anything outside the run's own records</td>
+</tr>
+</tbody>
+</table>
+<p>With <code>create_namespace(..., isolated_host=True)</code> the host end of the link is not
+in the host either: it goes into a namespace of its own, <code>nsh_&lt;name&gt;</code>, created and
+removed with the sandbox. By default, traffic from the sandbox to the host end
+is local input for the host and crosses the host's own firewall. firewalld, for
+one, drops it. NSE warns when the host ruleset may filter it; see
+<a href="../../how-to/in-process-integration/#the-host-endpoint-and-the-hosts-firewall">the host endpoint</a>.</p>
+<p>Every one of these is recorded in an ownership journal before it is created,
+and removed at teardown, or by the next NSE start if a run was killed.
+Processes still running in a sandbox namespace are stopped before it is deleted.</p>
+<p>Setup refuses to start rather than shadow anything: an interface name already in
+use, or a sandbox subnet overlapping an existing host route, is an error before
+the kernel is touched. A cleanup that cannot prove ownership preserves the
+resource and says so.</p>
 <h2 id="names-identify-a-family-not-ownership">Names identify a family, not ownership</h2>
 <p>The pipeline derives names from its test ID:</p>
 <table>

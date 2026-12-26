@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1321,6 +1321,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/cli/" class="md-nav__link">
         
   
@@ -1751,13 +1779,22 @@ and <code>describe()</code> appends each as <code>CONTRADICTION: ...</code>:</p>
 <li><strong>received, but not on the wire:</strong> the capture is blind to the path the
   traffic took (a wrong interface, a filter that excludes it). Its silence about
   anything else proves nothing.</li>
-<li><strong>answered, but no reply on the wire:</strong> the capture is blind to the return
-  path.</li>
+<li><strong>answered, but not on the wire, or no reply on the wire:</strong> the capture is
+  blind to the path, or to the return path. A completed TCP handshake is an
+  answer. This is also what a redirect to a proxy on the same machine looks
+  like from the outside link: the proxy answers, and nothing leaves. Capture
+  where the proxy listens too, or judge the link with
+  <a href="../ordering/"><code>exposure()</code></a>.</li>
+<li><strong>a reply on the wire, but not the probe it answers:</strong> the capture is blind to
+  the way out.</li>
 <li><strong>on the wire, but the process reported <code>could_not_run</code> or a refused
   send:</strong> the probe's own report is wrong.</li>
 </ul>
 <p>A refused <code>connect</code> or <code>receive</code> with the packet on the wire is not a
 contradiction: a TCP RST or an ICMP error follows a packet that did leave.</p>
+<p>A frame that may hold the probe without showing it leaves <code>on_wire</code> unknown: a
+fragment after the first, which has no ports, or a frame cut before the place of
+the probe ID.</p>
 <p>A capture on the wrong interface is still a complete window that saw nothing,
 so on its own it reports <code>on_wire=False</code>. A receiver, or a canary that must be
 seen (below), is what exposes it. NSE's own tests run exactly that case with a
@@ -1815,27 +1852,31 @@ another stimulus can stand in for it.</p>
 </span><span id="__span-3-6"><a id="__codelineno-3-6" name="__codelineno-3-6" href="#__codelineno-3-6"></a><span class="n">packets</span> <span class="o">=</span> <span class="k">await</span> <span class="n">asserter</span><span class="o">.</span><span class="n">stop</span><span class="p">()</span>
 </span><span id="__span-3-7"><a id="__codelineno-3-7" name="__codelineno-3-7" href="#__codelineno-3-7"></a>
 </span><span id="__span-3-8"><a id="__codelineno-3-8" name="__codelineno-3-8" href="#__codelineno-3-8"></a><span class="k">assert</span> <span class="n">report</span><span class="o">.</span><span class="n">window_complete</span> <span class="ow">is</span> <span class="kc">True</span><span class="p">,</span> <span class="n">report</span>
-</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">assert</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">requests_in</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">packets</span><span class="p">),</span> <span class="s2">"the window was not open after the probe"</span>
-</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="k">assert</span> <span class="ow">not</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">requests_in</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">packets</span><span class="p">),</span> <span class="s2">"the probe left"</span>
+</span><span id="__span-3-9"><a id="__codelineno-3-9" name="__codelineno-3-9" href="#__codelineno-3-9"></a><span class="k">assert</span> <span class="n">probe</span><span class="o">.</span><span class="n">left_socket</span><span class="p">,</span> <span class="n">probe</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>   <span class="c1"># a probe that never ran shows nothing</span>
+</span><span id="__span-3-10"><a id="__codelineno-3-10" name="__codelineno-3-10" href="#__codelineno-3-10"></a><span class="k">assert</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">requests_in</span><span class="p">(</span><span class="n">control</span><span class="p">,</span> <span class="n">packets</span><span class="p">),</span> <span class="s2">"the window was not open after the probe"</span>
+</span><span id="__span-3-11"><a id="__codelineno-3-11" name="__codelineno-3-11" href="#__codelineno-3-11"></a><span class="k">assert</span> <span class="ow">not</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">requests_in</span><span class="p">(</span><span class="n">probe</span><span class="p">,</span> <span class="n">packets</span><span class="p">),</span> <span class="s2">"the probe left"</span>
 </span></code></pre></div>
 <hr />
 <h2 id="after-a-nat">After a NAT</h2>
 <p>By default a request must go to the stimulus's own destination address and
 port. A DNAT or a redirect rewrites both, so the probe is no longer recognised.
-With a receiver at the new destination this shows up as a contradiction:
-received, but not on the wire.</p>
+<code>on_wire</code> is then unknown when a packet of the probe is in the capture on its
+way elsewhere. With a receiver at the new destination there is a contradiction
+too: received, but not on the wire.</p>
 <p>Pass <code>nat=True</code> to <code>observe()</code>, <code>observe_window()</code>, <code>requests_in()</code>,
 <code>replies_in()</code> or <code>correlate()</code>. The destination is then not compared: a
-request counts wherever it goes, as long as it leaves from the probe's own
-source and carries its probe ID (or, for a bare SYN, leaves from its bound
-port). A reply counts from whatever source answered, as long as it is addressed
-to the probe. Read where the probe really went from the packets:</p>
+request counts wherever it goes. One that carries the probe ID counts whatever
+its source, so a source NAT does not hide it, unless it is an echo on its way
+back; a bare SYN, which carries none, must leave from the probe's own address
+and port. A reply counts from whatever source answered, as long as it is addressed
+to the probe, or carries its ID against a packet of the probe (the reply to a
+source NAT's address). Read where the probe really went from the packets:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">seen</span> <span class="o">=</span> <span class="k">await</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">observe</span><span class="p">(</span><span class="n">ns</span><span class="p">,</span> <span class="n">stimuli</span><span class="o">.</span><span class="n">udp_round_trip</span><span class="p">(</span><span class="s2">"10.0.1.1"</span><span class="p">,</span> <span class="mi">5353</span><span class="p">),</span> <span class="n">identity</span><span class="o">=</span><span class="n">nobody</span><span class="p">,</span>
 </span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>                             <span class="n">receiver</span><span class="o">=</span><span class="n">echo_on_9999</span><span class="p">,</span> <span class="n">nat</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
 </span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">assert</span> <span class="n">seen</span><span class="o">.</span><span class="n">on_wire</span> <span class="ow">is</span> <span class="kc">True</span>
 </span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="k">assert</span> <span class="p">{</span><span class="n">pkt</span><span class="p">[</span><span class="n">UDP</span><span class="p">]</span><span class="o">.</span><span class="n">dport</span> <span class="k">for</span> <span class="n">pkt</span> <span class="ow">in</span> <span class="n">seen</span><span class="o">.</span><span class="n">requests</span><span class="p">}</span> <span class="o">==</span> <span class="p">{</span><span class="mi">9999</span><span class="p">}</span>   <span class="c1"># redirected</span>
 </span></code></pre></div>
-<p>A NAT that rewrites the <em>source</em> port of a bare SYN still hides it, since that
+<p>A NAT that rewrites the <em>source</em> of a bare SYN still hides it, since its bound
 port is the SYN's only identity.</p>
 
 

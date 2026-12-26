@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1366,6 +1366,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/cli/" class="md-nav__link">
         
   
@@ -1763,9 +1791,9 @@ pieces, all opt-in:</p>
 </span><span id="__span-0-6"><a id="__codelineno-0-6" name="__codelineno-0-6" href="#__codelineno-0-6"></a><span class="n">GUEST</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"ssh"</span><span class="p">,</span> <span class="s2">"guest"</span><span class="p">,</span> <span class="s2">"--"</span><span class="p">]</span>
 </span><span id="__span-0-7"><a id="__codelineno-0-7" name="__codelineno-0-7" href="#__codelineno-0-7"></a>
 </span><span id="__span-0-8"><a id="__codelineno-0-8" name="__codelineno-0-8" href="#__codelineno-0-8"></a><span class="k">def</span><span class="w"> </span><span class="nf">beacon</span><span class="p">(</span><span class="n">label</span><span class="p">:</span> <span class="nb">str</span><span class="p">):</span>
-</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">argv</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">beacons</span><span class="o">.</span><span class="n">agent_command</span><span class="p">(</span><span class="s2">"eth0"</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
+</span><span id="__span-0-9"><a id="__codelineno-0-9" name="__codelineno-0-9" href="#__codelineno-0-9"></a>    <span class="n">argv</span><span class="p">,</span> <span class="n">token</span> <span class="o">=</span> <span class="n">beacons</span><span class="o">.</span><span class="n">agent_command</span><span class="p">(</span><span class="s2">"eth0"</span><span class="p">,</span> <span class="n">label</span><span class="p">)</span>
 </span><span id="__span-0-10"><a id="__codelineno-0-10" name="__codelineno-0-10" href="#__codelineno-0-10"></a>    <span class="n">out</span> <span class="o">=</span> <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="o">*</span><span class="n">GUEST</span><span class="p">,</span> <span class="s2">"sudo"</span><span class="p">,</span> <span class="o">*</span><span class="nb">map</span><span class="p">(</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">,</span> <span class="n">argv</span><span class="p">)],</span> <span class="n">capture_output</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
-</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="k">return</span> <span class="n">beacons</span><span class="o">.</span><span class="n">agent_report</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="p">)</span>
+</span><span id="__span-0-11"><a id="__codelineno-0-11" name="__codelineno-0-11" href="#__codelineno-0-11"></a>    <span class="k">return</span> <span class="n">beacons</span><span class="o">.</span><span class="n">agent_report</span><span class="p">(</span><span class="n">out</span><span class="o">.</span><span class="n">stdout</span><span class="p">,</span> <span class="n">token</span><span class="o">=</span><span class="n">token</span><span class="p">)</span>  <span class="c1"># no other beacon will do</span>
 </span><span id="__span-0-12"><a id="__codelineno-0-12" name="__codelineno-0-12" href="#__codelineno-0-12"></a>
 </span><span id="__span-0-13"><a id="__codelineno-0-13" name="__codelineno-0-13" href="#__codelineno-0-13"></a><span class="n">stream</span> <span class="o">=</span> <span class="n">StimulusStream</span><span class="p">(</span><span class="n">stimuli</span><span class="o">.</span><span class="n">udp</span><span class="p">(</span><span class="s2">"10.0.2.2"</span><span class="p">,</span> <span class="mi">9999</span><span class="p">),</span> <span class="n">period</span><span class="o">=</span><span class="mf">0.02</span><span class="p">)</span>
 </span><span id="__span-0-14"><a id="__codelineno-0-14" name="__codelineno-0-14" href="#__codelineno-0-14"></a><span class="n">argv</span><span class="p">,</span> <span class="n">stream_id</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">command</span><span class="p">()</span>
@@ -1870,9 +1898,19 @@ return, so a capture of a whole VM run costs the memory of the packets kept,
 not of the file:</p>
 <div class="language-python highlight"><pre><span></span><code><span id="__span-3-1"><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
 </span><span id="__span-3-2"><a id="__codelineno-3-2" name="__codelineno-3-2" href="#__codelineno-3-2"></a>    <span class="n">path</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">[</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">],</span>
-</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">keep</span><span class="o">=</span><span class="k">lambda</span> <span class="n">packet</span><span class="p">:</span> <span class="sa">b</span><span class="s2">"nse-probe:"</span> <span class="ow">in</span> <span class="nb">bytes</span><span class="p">(</span><span class="n">packet</span><span class="p">),</span>  <span class="c1"># only packets carrying a probe ID</span>
+</span><span id="__span-3-3"><a id="__codelineno-3-3" name="__codelineno-3-3" href="#__codelineno-3-3"></a>    <span class="n">keep</span><span class="o">=</span><span class="n">stream</span><span class="o">.</span><span class="n">keep_filter</span><span class="p">(),</span>  <span class="c1"># every frame that may be one of the stream's attempts</span>
 </span><span id="__span-3-4"><a id="__codelineno-3-4" name="__codelineno-3-4" href="#__codelineno-3-4"></a><span class="p">)</span>
 </span></code></pre></div>
+<p><code>StimulusStream.keep_filter()</code> keeps the frames of the stimulus's transport on
+their way to its destination, and any frame that cannot be read. With
+<code>nat=True</code> it keeps them wherever they go: pass the same <code>nat</code> to
+<code>correlate()</code>. Do not filter by the probe ID's text. A DNS or STUN probe
+carries its ID in another form and a bare SYN carries none, so such a filter
+drops the very packets it is meant to keep.</p>
+<p>A <code>keep</code> of your own is recorded in <code>report.keep_filter</code> as <code>"caller"</code> once it
+refuses a frame, and <code>correlate()</code> then makes no claim that rests on an
+absence: it cannot tell whether an attempt was among what was refused. To
+narrow further, read with <code>keep_filter()</code> and select from the list it returns.</p>
 <p>The report is still computed over every record: its counts, times, beacons
 and errors, including a record that cannot be decoded. Only <code>packets_stored</code>
 and <code>bytes_stored</code> count the packets returned.</p>
@@ -1895,7 +1933,7 @@ counts.</p>
 counters are unknown.</p>
 <p><strong>When the window is complete.</strong> For a live capture, <code>window_complete</code> rests
 on the kernel's drop counters. A pcap file has none, so its beacons stand in
-for them. <code>window_complete</code> is <code>True</code> only when all of these hold:</p>
+for them, and <code>completeness_basis</code> is <code>"beacons"</code>. <code>window_complete</code> is <code>True</code> only when all of these hold:</p>
 <ul>
 <li>the file is intact;</li>
 <li>the snap length covers <code>required_bytes</code>, when it is given;</li>
@@ -1904,14 +1942,32 @@ for them. <code>window_complete</code> is <code>True</code> only when all of the
 <p>It is <code>False</code> when one of them fails. Without expected beacons it is <code>None</code>:
 nothing shows that the file covers the window. <code>correlate()</code> accepts an
 absence on the wire only when <code>window_complete</code> is <code>True</code>.</p>
+<p><strong>When the machine changes network.</strong> A capture run by <code>nse.vm</code> follows its NIC
+across <code>swap_network()</code>: it records the new link from the guest's first frame,
+and <code>stop_capture()</code> returns one report over both links. For a long run,
+<code>start_capture(maxlen=128)</code> keeps only the first 128 bytes of each frame. Then
+tell <code>stop_capture(required_bytes=...)</code> how many your check reads: without it,
+<code>window_complete</code> is <code>None</code> as soon as one frame was cut.</p>
+<p><strong>When the machine powers off.</strong> It cannot send a closing beacon. For a guest
+run by <code>nse.vm</code>, <code>power_off()</code> ends the window at QEMU's <code>SHUTDOWN</code> event, and
+the guest sends heartbeats until it dies:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">machine</span><span class="o">.</span><span class="n">start_capture</span><span class="p">()</span>
+</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">machine</span><span class="o">.</span><span class="n">power_off</span><span class="p">(</span><span class="n">heartbeat</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span> <span class="n">max_gap</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a><span class="k">assert</span> <span class="n">report</span><span class="o">.</span><span class="n">window_complete</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">terminal</span>
+</span><span id="__span-4-4"><a id="__codelineno-4-4" name="__codelineno-4-4" href="#__codelineno-4-4"></a><span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"blind for the last </span><span class="si">{</span><span class="n">report</span><span class="o">.</span><span class="n">terminal</span><span class="o">.</span><span class="n">blind_interval</span><span class="si">:</span><span class="s2">.3f</span><span class="si">}</span><span class="s2"> s"</span><span class="p">)</span>
+</span></code></pre></div>
+<p><code>window_complete</code> is <code>None</code>, with the reasons in <code>report.terminal.problems</code>,
+when a heartbeat is missing, a gap exceeds <code>max_gap</code> (the last gap runs up to
+the event), or a frame follows the event. Even a complete window claims only
+"nothing left, apart from at most <code>blind_interval</code> seconds before power-off".</p>
 <p><strong>Which packets lie between two beacons.</strong> Every packet <code>from_pcap</code> or a live
 capture returns carries <code>nse_index</code>, its frame's place in the capture (from
 0), the same count as a sighting's <code>index</code>.
 <code>report.between(packets, start, end)</code> returns the packets read after beacon
 <em>start</em> and before beacon <em>end</em>, given as beacons or tokens:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-4-1"><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">phase</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">packets</span><span class="p">,</span> <span class="n">opening</span><span class="p">,</span> <span class="n">closing</span><span class="p">)</span>
-</span><span id="__span-4-2"><a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a><span class="k">if</span> <span class="n">phase</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="__span-4-3"><a id="__codelineno-4-3" name="__codelineno-4-3" href="#__codelineno-4-3"></a>    <span class="o">...</span>  <span class="c1"># a beacon was not seen, was seen twice, or closing came first</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">phase</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">packets</span><span class="p">,</span> <span class="n">opening</span><span class="p">,</span> <span class="n">closing</span><span class="p">)</span>
+</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="k">if</span> <span class="n">phase</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a>    <span class="o">...</span>  <span class="c1"># a beacon was not seen, was seen twice, or closing came first</span>
 </span></code></pre></div>
 <p>The order is the capture's, not the timestamps': a packet stamped with the
 same microsecond as a beacon is placed by where it was read. <code>between()</code>
@@ -1923,12 +1979,12 @@ whether any were missed is what <code>window_complete</code> says. A packet with
 NSE's own <code>beacons.send()</code>) is the address it was sent from, and each
 sighting's <code>mac</code> is the source address of the frame as read. To keep only the
 frames that machine sent:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-5-1"><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">scapy.layers.l2</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ether</span>
-</span><span id="__span-5-2"><a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a>
-</span><span id="__span-5-3"><a id="__codelineno-5-3" name="__codelineno-5-3" href="#__codelineno-5-3"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
-</span><span id="__span-5-4"><a id="__codelineno-5-4" name="__codelineno-5-4" href="#__codelineno-5-4"></a>    <span class="n">path</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">[</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">],</span>
-</span><span id="__span-5-5"><a id="__codelineno-5-5" name="__codelineno-5-5" href="#__codelineno-5-5"></a>    <span class="n">keep</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">Ether</span> <span class="ow">in</span> <span class="n">p</span> <span class="ow">and</span> <span class="n">p</span><span class="p">[</span><span class="n">Ether</span><span class="p">]</span><span class="o">.</span><span class="n">src</span> <span class="o">==</span> <span class="n">start</span><span class="o">.</span><span class="n">mac</span><span class="p">,</span>
-</span><span id="__span-5-6"><a id="__codelineno-5-6" name="__codelineno-5-6" href="#__codelineno-5-6"></a><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">scapy.layers.l2</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ether</span>
+</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
+</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
+</span><span id="__span-6-4"><a id="__codelineno-6-4" name="__codelineno-6-4" href="#__codelineno-6-4"></a>    <span class="n">path</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">[</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">],</span>
+</span><span id="__span-6-5"><a id="__codelineno-6-5" name="__codelineno-6-5" href="#__codelineno-6-5"></a>    <span class="n">keep</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">Ether</span> <span class="ow">in</span> <span class="n">p</span> <span class="ow">and</span> <span class="n">p</span><span class="p">[</span><span class="n">Ether</span><span class="p">]</span><span class="o">.</span><span class="n">src</span> <span class="o">==</span> <span class="n">start</span><span class="o">.</span><span class="n">mac</span><span class="p">,</span>
+</span><span id="__span-6-6"><a id="__codelineno-6-6" name="__codelineno-6-6" href="#__codelineno-6-6"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>A report from an agent older than NSE 2.8.0 has no <code>mac</code>; it is <code>None</code>.</p>
 <hr />
@@ -1941,14 +1997,19 @@ token carries them. The capture records the pair as one sighting, whose
 <p><code>beacons.agent_command(iface, label, python="python3")</code> returns
 <code>(argv, token)</code>. It is the command line of a standard-library agent that sends
 the beacon and its follow-up on <em>iface</em> and prints what it sent. It needs root,
-or <code>CAP_NET_RAW</code>. <code>beacons.agent_report(output)</code> turns that output into the
-<code>Beacon</code> to pass as <code>expected_beacons</code>.</p>
+or <code>CAP_NET_RAW</code>. <code>beacons.agent_report(output, token=token)</code> turns that output
+into the <code>Beacon</code> to pass as <code>expected_beacons</code>, and refuses a report of any
+other beacon. Without <code>token</code>, the machine under test chooses which beacon the
+capture is judged by.</p>
+<p>A beacon whose token was seen more than once is not used by the clock map, and
+<code>clock.problems</code> says so: anything on the link can send a copy with other
+clocks, and which one is real cannot be told.</p>
 <h3 id="agents-as-files">Agents as files</h3>
 <p>Where a command line cannot carry an agent's source (a <code>systemd-run</code> unit, an
 image built ahead of time), write the agents to files and copy them over:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-6-1"><a id="__codelineno-6-1" name="__codelineno-6-1" href="#__codelineno-6-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_agents</span>
-</span><span id="__span-6-2"><a id="__codelineno-6-2" name="__codelineno-6-2" href="#__codelineno-6-2"></a>
-</span><span id="__span-6-3"><a id="__codelineno-6-3" name="__codelineno-6-3" href="#__codelineno-6-3"></a><span class="n">paths</span> <span class="o">=</span> <span class="n">write_agents</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>  <span class="c1"># {"stimulus": .../stimulus-agent.py, "beacon": .../beacon-agent.py}</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_agents</span>
+</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a>
+</span><span id="__span-7-3"><a id="__codelineno-7-3" name="__codelineno-7-3" href="#__codelineno-7-3"></a><span class="n">paths</span> <span class="o">=</span> <span class="n">write_agents</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>  <span class="c1"># {"stimulus": .../stimulus-agent.py, "beacon": .../beacon-agent.py}</span>
 </span></code></pre></div>
 <p>Each runs with its plan as its one argument, <code>python3 -I -S FILE PLAN</code>.
 <code>StimulusStream.agent_plan()</code> returns <code>(plan, stream_id)</code> for a new stream,
@@ -1982,10 +2043,12 @@ agent file of the same NSE version.</p>
 <p>Any other key is an error: the agent prints <code>{"event": "error", ...}</code> and
 exits 1. Its report names the token it used, so only <code>iface</code> and <code>label</code> need
 to be known:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-7-1"><a id="__codelineno-7-1" name="__codelineno-7-1" href="#__codelineno-7-1"></a>systemd-run<span class="w"> </span>--wait<span class="w"> </span>--pipe<span class="w"> </span>--unit<span class="o">=</span>nse-beacon<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-7-2"><a id="__codelineno-7-2" name="__codelineno-7-2" href="#__codelineno-7-2"></a><span class="w">    </span>python3<span class="w"> </span>-I<span class="w"> </span>-S<span class="w"> </span>/usr/local/lib/nse/beacon-agent.py<span class="w"> </span><span class="s1">'{"iface": "eth0", "label": "phase-1"}'</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a>systemd-run<span class="w"> </span>--wait<span class="w"> </span>--pipe<span class="w"> </span>--unit<span class="o">=</span>nse-beacon<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="w">    </span>python3<span class="w"> </span>-I<span class="w"> </span>-S<span class="w"> </span>/usr/local/lib/nse/beacon-agent.py<span class="w"> </span><span class="s1">'{"iface": "eth0", "label": "phase-1"}'</span>
 </span></code></pre></div>
-<p>Hand the line it prints to <code>beacons.agent_report()</code>.</p>
+<p>Hand the line it prints to <code>beacons.agent_report()</code>. Give a <code>token</code> where you
+can, and pass it there too: without it, the machine under test chooses the
+beacon.</p>
 <p><code>ClockMap.from_beacons(report.beacons_seen)</code> works one boot at a time. Each
 bracketed beacon gives the offset from the sender's <code>CLOCK_BOOTTIME</code> to the
 capture's clock, to within its before/after bracket. The boot's offset is the
@@ -2014,12 +2077,13 @@ phase began and ended. An attempt is inside only if its whole uncertainty is.
 <strong>An attempt whose uncertainty crosses <code>start</code> or <code>end</code> cannot be placed on
 either side, and makes the slice inconclusive.</strong> Gaps are computed with every
 attempt's uncertainty added, so an uncertainty never hides a gap.</p>
-<p><strong>A packet captured before the beacon that precedes an attempt is not that
-attempt's.</strong> The attempt started after that beacon was sent, so none of its
-packets can have been captured earlier. <code>ClockMap.not_before(boot_id,
-boottime)</code> gives that capture time, and <code>correlate()</code> does not match an
-earlier packet to the attempt, whatever it carries. An attempt missing from
-the log started after the logged one before it, and gets that one's bound.</p>
+<p><strong>A packet captured before the beacon that precedes an attempt is not matched
+to it by its source port.</strong> The attempt started after that beacon was sent, so
+an earlier packet from the same port is another probe's.
+<code>ClockMap.not_before(boot_id, boottime)</code> gives that capture time. A packet that
+carries the attempt's own probe ID is the attempt's all the same: it was on the
+wire, and <code>correlate()</code> reports a contradiction, since the log's times or the
+clock map must be wrong.</p>
 <p>The window is inconclusive when:</p>
 <ul>
 <li>the stream's log has no <code>boot_id</code>;</li>

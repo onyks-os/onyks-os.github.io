@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1321,6 +1321,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/cli/" class="md-nav__link">
         
   
@@ -1679,7 +1707,7 @@ another after it was demonstrably reading across the window.</p>
   their time and position among the frames (every beacon frame when none is
   expected);</li>
 <li><code>beacons_unexpected</code>: how many beacon frames carried a token no expected
-  beacon has. Anything on the link can send one, and its bytes are not
+  beacon has, another label than it, or a frame it already sent. Anything on the link can send one, and its bytes are not
   judged, so <code>exposure()</code> and <code>ordering()</code> are inconclusive while it is
   above zero. Call <code>expect()</code> for a beacon another capture sent;</li>
 <li><code>beacons_missing</code>: the labels of expected beacons that were not seen.</li>
@@ -1688,7 +1716,9 @@ another after it was demonstrably reading across the window.</p>
 Every tool that reads that property, such as <code>observe()</code> and <code>correlate()</code>,
 then refuses to turn an absence into <code>False</code>.</p>
 <p>Beacon frames count in <code>packets_observed</code> and are written to the PCAP file, but
-they are never in the list <code>stop()</code> returns, so they never match a stimulus.</p>
+they are never in the list <code>stop()</code> returns, so they never match a stimulus.
+Because it leaves them out, <code>stop()</code> raises <code>CaptureError</code> when the capture holds
+a beacon frame that neither it nor this process sent.</p>
 <hr />
 <h2 id="where-the-frame-comes-from">Where the frame comes from</h2>
 <table>
@@ -1787,7 +1817,8 @@ that excludes it, or on a link the capture does not watch, comes out as
 </table>
 <p>If you declare <code>required_bytes</code> and the snaplen is smaller,
 <code>window_complete</code> is <code>False</code>: an assertion about bytes the capture cannot hold
-must not pass on what it truncated.</p>
+must not pass on what it truncated. If frames were cut and you declared nothing,
+it is <code>None</code>: only you know whether what is missing matters.</p>
 
 
 

@@ -309,7 +309,7 @@
     
     
       <li class="md-tabs__item">
-        <a href="../../reference/cli/" class="md-tabs__link">
+        <a href="../../reference/guarantees/" class="md-tabs__link">
           
   
   
@@ -1338,6 +1338,34 @@
   
   
     <li class="md-nav__item">
+      <a href="../../reference/guarantees/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Guarantees & Features
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
       <a href="../../reference/cli/" class="md-nav__link">
         
   
@@ -1810,17 +1838,31 @@ whenever an instrument cannot vouch for the window:</p>
   packet, so it covers no time. A stream of them is one long gap, and a stream
   with no attempt that could run tested nothing.</li>
 <li><strong>The stream's log is incomplete.</strong> Sequence numbers are missing, a line was
-  cut or unreadable, the output limit was hit, or the stream did not report its
-  end. A log read while the stream is still running is not final either. A
+  cut or unreadable, the output limit was hit, the stream did not report its
+  end, or another process stopped it. A log read while the stream is still running is not final either. A
   stream its machine ended (rebooted, or powered off) can still be judged up
   to its last attempt: see
   <a href="../observing-outside-the-sandbox/#a-stream-its-machine-ended">Observing Outside the Sandbox</a>.</li>
 <li><strong>The capture cannot vouch for an absence.</strong> There was no capture, no
   report, or the report is not healthy and complete, for instance with a
-  missing beacon or kernel drops. Packets that <em>were</em> seen still count.</li>
+  missing beacon or kernel drops. The same holds when the packets given are
+  only a part of it: a file capture's in-memory sample, a list narrowed by a
+  <code>keep</code> other than the stream's own
+  (<a href="../observing-outside-the-sandbox/#2-a-pcap-file-nse-did-not-capture"><code>keep_filter()</code></a>),
+  or frames that cannot be read. Packets that <em>were</em> seen still count.</li>
+<li><strong>A missing attempt may be in the capture unseen.</strong> A later fragment, or a
+  frame cut before the place of the probe ID, may be its packet; the attempt may
+  be in the capture on its way to another destination (pass <code>nat=True</code>); or it
+  was sent before this machine's live capture started or after it was stopped.</li>
+<li><strong>Bare SYNs are missing from the log.</strong> A <code>tcp_connect</code> probe carries no
+  probe ID, so the capture cannot say whether an attempt the log lost left.</li>
 <li><strong>The receiver's log is incomplete.</strong></li>
-<li><strong>The instruments contradict each other.</strong> The receiver logged what the
-  capture missed, or the capture saw what the process says it never sent.</li>
+<li><strong>A SYN in the capture left from a port the log does not name</strong>, and an
+  attempt was not found: a source NAT may have rewritten its port.</li>
+<li><strong>The instruments contradict each other.</strong> The receiver logged, or something
+  answered, what the capture missed, or the capture saw what the process says it
+  never sent. An answer from a proxy on the same machine counts: capture where it
+  listens too.</li>
 </ul>
 <p><code>between(start, end)</code> keeps these problems and adds gaps at the edges: a
 slice the stream did not cover from end to end is not conclusive either.</p>
