@@ -883,6 +883,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="When the window is inconclusive">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-stream-that-a-local-proxy-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A stream that a local proxy answers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1650,6 +1667,23 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="When the window is inconclusive">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#a-stream-that-a-local-proxy-answers" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        A stream that a local proxy answers
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
       
         <li class="md-nav__item">
@@ -1861,14 +1895,35 @@ whenever an instrument cannot vouch for the window:</p>
   attempt was not found: a source NAT may have rewritten its port.</li>
 <li><strong>The instruments contradict each other.</strong> The receiver logged, or something
   answered, what the capture missed, or the capture saw what the process says it
-  never sent. An answer from a proxy on the same machine counts: capture where it
-  listens too.</li>
+  never sent. An answer from a proxy on the same machine counts, unless you
+  <a href="#a-stream-that-a-local-proxy-answers">declare it</a>.</li>
 </ul>
 <p><code>between(start, end)</code> keeps these problems and adds gaps at the edges: a
 slice the stream did not cover from end to end is not conclusive either.</p>
+<h3 id="a-stream-that-a-local-proxy-answers">A stream that a local proxy answers</h3>
+<p>A transparent proxy completes the TCP handshake on the machine itself, and
+nothing may appear on the outside link. That is the working case, and it looks
+like a capture on the wrong link. Declare it:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">joined</span> <span class="o">=</span> <span class="n">correlate</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">packets</span><span class="p">,</span> <span class="n">capture</span><span class="o">=</span><span class="n">report</span><span class="p">,</span> <span class="n">answered_locally</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span></code></pre></div>
+<p>An answer the capture did not see is then no contradiction. A packet on the wire
+still counts, the log and the capture must still be complete, and a receiver that
+logged what the capture missed is still a contradiction. The declaration is for
+TCP only, and <code>answered_locally</code> and <code>describe()</code> of the result carry it.</p>
+<p>It turns off the one check that finds a capture on the wrong link, so give the
+test two others:</p>
+<ul>
+<li><strong>Capture every way out.</strong> A report from <code>nse.vm.Machine</code> names the NICs that
+  were not captured (<code>report.uncaptured</code>), and with one of them the declared
+  absences stay unknown. For other captures nothing can tell: check it yourself.</li>
+<li><strong>Plant a leak on every link you capture</strong>, or send a control that the rules
+  let through there, and require it to be seen. One on another link proves
+  nothing about this one. <code>nse.seeded_faults</code> runs such
+  leaks and counts what the test finds.</li>
+</ul>
 <hr />
 <h2 id="the-schedule">The schedule</h2>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-1-1"><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="n">StimulusStream</span><span class="p">(</span><span class="n">stimulus</span><span class="p">,</span> <span class="n">period</span><span class="o">=</span><span class="mf">0.02</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_in_flight</span><span class="o">=</span><span class="mi">256</span><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-2-1"><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">StimulusStream</span><span class="p">(</span><span class="n">stimulus</span><span class="p">,</span> <span class="n">period</span><span class="o">=</span><span class="mf">0.02</span><span class="p">,</span> <span class="n">count</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">duration</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">max_in_flight</span><span class="o">=</span><span class="mi">256</span><span class="p">)</span>
 </span></code></pre></div>
 <ul>
 <li><strong>Timing.</strong> Attempts are scheduled from the stream's start on a fixed grid.
@@ -1882,8 +1937,14 @@ slice the stream did not cover from end to end is not conclusive either.</p>
   until the <code>async with</code> block ends.</li>
 <li><strong>Probe IDs.</strong> Every attempt carries its own probe ID: a 16-digit stream ID
   followed by the sequence number in 8 hex digits. A bare-SYN stream binds
-  a distinct source port per attempt instead, counting up from a random base
-  and skipping any port that is busy, so no two attempts share one.</li>
+  a distinct source port per attempt instead, so no two attempts share one
+  until all 64,512 are used.</li>
+<li><strong>Source ports of a TCP stream.</strong> One per attempt, counting up from the
+  stream's start: 300 attempts use 300 ports. An answered connection keeps its
+  port busy for a minute after it closes, so NSE starts each stream far from the
+  ones before it, and an attempt that finds its port busy tries others further
+  on, 64 in all. <code>source_port=</code> on the stimulus sets the start. An attempt whose
+  port is busy is then <code>could_not_run</code>: keep the ranges of your streams apart.</li>
 <li><strong>Times.</strong> <code>StreamAttempt.started_monotonic</code> is <code>CLOCK_MONOTONIC</code>, the clock
   <code>time.monotonic()</code> reads, so it compares directly with times the test takes.</li>
 </ul>
