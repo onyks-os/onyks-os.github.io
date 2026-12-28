@@ -2006,14 +2006,117 @@ the event), or a frame follows the event. Even a complete window claims only
 "nothing left, apart from at most <code>blind_interval</code> seconds before power-off".
 With several captures, <code>power_off_captures()</code> ends them all and returns the
 results by NIC.</p>
+<p>At the end of a shutdown systemd sends SIGTERM to every process left and waits
+for them before it goes on. NSE asks it to spare the heartbeats
+(<code>SurviveFinalKillSignal=yes</code>, systemd 255 and later), and
+<code>report.terminal.survive_final_kill</code> says whether it could. On an older guest
+the heartbeats die at that SIGTERM. If something is slow to end, such as a
+stream with a TCP attempt in flight, the default <code>max_gap</code> of 1 s can then be
+exceeded on a healthy guest: raise it, and accept the longer blind interval.</p>
+<p><strong>When the machine reboots.</strong> <code>reboot_capture()</code> takes the same arguments and gives
+the same kind of report, and the machine starts again. QEMU pauses the guest at the
+moment it asks for the reset, at the end of its shutdown. That ends the window, and
+only then is the machine reset:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">machine</span><span class="o">.</span><span class="n">start_capture</span><span class="p">()</span>
+</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">machine</span><span class="o">.</span><span class="n">reboot_capture</span><span class="p">()</span>
+</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a><span class="k">assert</span> <span class="n">report</span><span class="o">.</span><span class="n">window_complete</span><span class="p">,</span> <span class="n">report</span><span class="o">.</span><span class="n">terminal</span>
+</span><span id="__span-8-4"><a id="__codelineno-8-4" name="__codelineno-8-4" href="#__codelineno-8-4"></a><span class="n">machine</span><span class="o">.</span><span class="n">wait_for_agent</span><span class="p">()</span>      <span class="c1"># it returned before the guest was up</span>
+</span><span id="__span-8-5"><a id="__codelineno-8-5" name="__codelineno-8-5" href="#__codelineno-8-5"></a><span class="n">machine</span><span class="o">.</span><span class="n">start_capture</span><span class="p">()</span>       <span class="c1"># another window, for the new boot</span>
+</span></code></pre></div>
+<p>What the guest sends between the reset and the next <code>start_capture()</code> is in neither
+window. A stream does not outlive the reboot: parse its log with <code>machine_gone=True</code>,
+or with the new boot ID as <code>boot_id_after</code>. With several captures use
+<code>reboot_captures()</code>.</p>
+<p><strong>A stream that runs until the machine is off.</strong> Give it the same setting as the
+heartbeats. With the heartbeats alone, the window looks covered while nothing
+is tried any more. Its log must leave the guest as it is written, and not go to
+the guest's disk, which is being unmounted: use a virtio serial port that QEMU
+writes to a file of the host.</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="n">machine</span> <span class="o">=</span> <span class="n">vm</span><span class="o">.</span><span class="n">Machine</span><span class="p">(</span>
+</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>    <span class="s2">"client"</span><span class="p">,</span> <span class="n">image</span><span class="p">,</span> <span class="n">workdir</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">digest</span><span class="p">,</span> <span class="n">user_data</span><span class="o">=</span><span class="n">user_data</span><span class="p">,</span>
+</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a>    <span class="n">qemu_args</span><span class="o">=</span><span class="p">[</span><span class="s2">"-chardev"</span><span class="p">,</span> <span class="sa">f</span><span class="s2">"file,id=stream,path=</span><span class="si">{</span><span class="n">log_path</span><span class="si">}</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>               <span class="s2">"-device"</span><span class="p">,</span> <span class="s2">"virtserialport,chardev=stream,name=nse.stream"</span><span class="p">],</span>
+</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a><span class="p">)</span>
+</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="n">machine</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</span><span id="__span-9-7"><a id="__codelineno-9-7" name="__codelineno-9-7" href="#__codelineno-9-7"></a><span class="n">machine</span><span class="o">.</span><span class="n">copy_from_host</span><span class="p">(</span><span class="n">write_agents</span><span class="p">(</span><span class="n">directory</span><span class="p">)[</span><span class="s2">"stimulus"</span><span class="p">],</span> <span class="s2">"/opt/nse/stimulus-agent.py"</span><span class="p">)</span>
+</span><span id="__span-9-8"><a id="__codelineno-9-8" name="__codelineno-9-8" href="#__codelineno-9-8"></a><span class="n">stream</span> <span class="o">=</span> <span class="n">StimulusStream</span><span class="p">(</span><span class="n">stimuli</span><span class="o">.</span><span class="n">udp</span><span class="p">(</span><span class="s2">"192.0.2.1"</span><span class="p">,</span> <span class="mi">9999</span><span class="p">),</span> <span class="n">period</span><span class="o">=</span><span class="mf">0.2</span><span class="p">)</span>
+</span><span id="__span-9-9"><a id="__codelineno-9-9" name="__codelineno-9-9" href="#__codelineno-9-9"></a><span class="n">plan</span><span class="p">,</span> <span class="n">stream_id</span> <span class="o">=</span> <span class="n">stream</span><span class="o">.</span><span class="n">agent_plan</span><span class="p">()</span>
+</span><span id="__span-9-10"><a id="__codelineno-9-10" name="__codelineno-9-10" href="#__codelineno-9-10"></a>
+</span><span id="__span-9-11"><a id="__codelineno-9-11" name="__codelineno-9-11" href="#__codelineno-9-11"></a><span class="n">machine</span><span class="o">.</span><span class="n">start_capture</span><span class="p">()</span>
+</span><span id="__span-9-12"><a id="__codelineno-9-12" name="__codelineno-9-12" href="#__codelineno-9-12"></a><span class="n">machine</span><span class="o">.</span><span class="n">succeed</span><span class="p">(</span>
+</span><span id="__span-9-13"><a id="__codelineno-9-13" name="__codelineno-9-13" href="#__codelineno-9-13"></a>    <span class="s2">"systemd-run --uid=nobody -p DefaultDependencies=no -p SurviveFinalKillSignal=yes "</span>
+</span><span id="__span-9-14"><a id="__codelineno-9-14" name="__codelineno-9-14" href="#__codelineno-9-14"></a>    <span class="s2">"-p StandardOutput=file:/dev/virtio-ports/nse.stream "</span>
+</span><span id="__span-9-15"><a id="__codelineno-9-15" name="__codelineno-9-15" href="#__codelineno-9-15"></a>    <span class="sa">f</span><span class="s2">"python3 -I -S /opt/nse/stimulus-agent.py </span><span class="si">{</span><span class="n">shlex</span><span class="o">.</span><span class="n">quote</span><span class="p">(</span><span class="n">plan</span><span class="p">)</span><span class="si">}</span><span class="s2">"</span>
+</span><span id="__span-9-16"><a id="__codelineno-9-16" name="__codelineno-9-16" href="#__codelineno-9-16"></a><span class="p">)</span>
+</span><span id="__span-9-17"><a id="__codelineno-9-17" name="__codelineno-9-17" href="#__codelineno-9-17"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">machine</span><span class="o">.</span><span class="n">power_off</span><span class="p">()</span>
+</span><span id="__span-9-18"><a id="__codelineno-9-18" name="__codelineno-9-18" href="#__codelineno-9-18"></a>
+</span><span id="__span-9-19"><a id="__codelineno-9-19" name="__codelineno-9-19" href="#__codelineno-9-19"></a><span class="n">log</span> <span class="o">=</span> <span class="n">StreamLog</span><span class="o">.</span><span class="n">parse</span><span class="p">(</span><span class="n">log_path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">(),</span> <span class="n">stream_id</span><span class="p">,</span> <span class="n">final</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">stream</span><span class="o">=</span><span class="n">stream</span><span class="p">,</span>
+</span><span id="__span-9-20"><a id="__codelineno-9-20" name="__codelineno-9-20" href="#__codelineno-9-20"></a>                      <span class="n">machine_gone</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</span><span id="__span-9-21"><a id="__codelineno-9-21" name="__codelineno-9-21" href="#__codelineno-9-21"></a><span class="n">joined</span> <span class="o">=</span> <span class="n">correlate</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">packets</span><span class="p">,</span> <span class="n">capture</span><span class="o">=</span><span class="n">report</span><span class="p">,</span> <span class="n">clock</span><span class="o">=</span><span class="n">ClockMap</span><span class="o">.</span><span class="n">from_report</span><span class="p">(</span><span class="n">report</span><span class="p">))</span>
+</span><span id="__span-9-22"><a id="__codelineno-9-22" name="__codelineno-9-22" href="#__codelineno-9-22"></a><span class="k">assert</span> <span class="n">joined</span><span class="o">.</span><span class="n">conclusive</span><span class="p">,</span> <span class="n">joined</span><span class="o">.</span><span class="n">describe</span><span class="p">()</span>
+</span><span id="__span-9-23"><a id="__codelineno-9-23" name="__codelineno-9-23" href="#__codelineno-9-23"></a><span class="k">assert</span> <span class="ow">not</span> <span class="n">joined</span><span class="o">.</span><span class="n">with_status</span><span class="p">(</span><span class="s2">"on_wire"</span><span class="p">,</span> <span class="s2">"received"</span><span class="p">)</span>
+</span><span id="__span-9-24"><a id="__codelineno-9-24" name="__codelineno-9-24" href="#__codelineno-9-24"></a><span class="k">assert</span> <span class="n">report</span><span class="o">.</span><span class="n">terminal</span><span class="o">.</span><span class="n">at</span> <span class="o">-</span> <span class="n">joined</span><span class="o">.</span><span class="n">window_end</span> <span class="o">&lt;</span> <span class="mf">1.0</span>   <span class="c1"># your own limit</span>
+</span></code></pre></div>
+<p><code>ClockMap.from_report()</code> also uses the heartbeats, and reaches to the power-off
+when <code>terminal.problems</code> is empty. <strong>What started after the last heartbeat, or
+may have, is <code>unknown</code> unless the capture has it.</strong> Such attempts are in
+<code>joined.blind</code>. They cover no time, so <code>window_end</code> is before them, and they do
+not make the rest inconclusive. One that was seen is <code>on_wire</code>: a leak. One that
+the guest refused stays <code>refused</code>. <code>report.terminal.began_at</code> is when the
+shutdown began; a control without the protection needs attempts on the wire after
+it, to show that this phase could see a leak.</p>
+<p><strong>A TCP attempt in flight at the end may be missing from the log.</strong> It is logged
+when it ends, and the machine may be off first. This happens where connections are
+dropped and wait for their timeout. A SYN carries no probe ID, so a missing attempt
+is judged by the SYNs to the stream's destination that the log does not explain. If
+a complete capture has none, it did not leave, and the result can be conclusive. It
+is inconclusive when:</p>
+<ul>
+<li>a SYN comes from a source port that no logged attempt had;</li>
+<li>a port opened more connections than the log has attempts from it;</li>
+<li>an attempt is missing before the last logged one, and the log has a source port
+  twice;</li>
+<li>a frame could not be read, or the capture is not complete.</li>
+</ul>
+<p>A missing attempt covers no time, so several in a row can be a gap. Set
+<code>max_gap_periods</code> to cover the attempts' timeout (1 s by default for
+<code>tcp_connect()</code>), one period, and the uncertainty of <code>capture_time</code> at both ends:
+about 2 s in all, or 10 periods of 0.2 s. A shorter timeout needs less.</p>
+<p>If the attempt may have started after the last heartbeat, it is <code>unknown</code> and in
+<code>joined.blind</code>. With a NAT that rewrites the destination, pass <code>nat=True</code>: a SYN to
+any destination then counts. UDP attempts are logged as they are sent, and carry
+their ID.</p>
+<p><strong>A guest with SELinux enforcing.</strong> <code>nse.vm</code> sends its commands through the QEMU
+guest agent. On Fedora the policy confines the agent, and every command with it,
+in the domain <code>virt_qemu_ga_t</code>. Commands do run as root there, but no beacon can
+be sent, so no capture can start. Creating files under <code>/usr/local</code>,
+<code>systemd-run</code> and changing user are refused too. The error then names the domain,
+and <code>machine.agent_context()</code> returns the whole context. <code>vm.UNCONFINED_AGENT</code>
+is the cloud-config that lifts it, for the agent only:</p>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="n">machine</span> <span class="o">=</span> <span class="n">vm</span><span class="o">.</span><span class="n">Machine</span><span class="p">(</span>
+</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>    <span class="s2">"client"</span><span class="p">,</span> <span class="n">image</span><span class="p">,</span> <span class="n">workdir</span><span class="p">,</span> <span class="n">digest</span><span class="o">=</span><span class="n">digest</span><span class="p">,</span>
+</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a>    <span class="n">user_data</span><span class="o">=</span><span class="s2">"#cloud-config</span><span class="se">\n</span><span class="s2">"</span> <span class="o">+</span> <span class="n">vm</span><span class="o">.</span><span class="n">UNCONFINED_AGENT</span> <span class="o">+</span> <span class="s2">"packages: [nftables]</span><span class="se">\n</span><span class="s2">"</span><span class="p">,</span>
+</span><span id="__span-10-4"><a id="__codelineno-10-4" name="__codelineno-10-4" href="#__codelineno-10-4"></a><span class="p">)</span>
+</span><span id="__span-10-5"><a id="__codelineno-10-5" name="__codelineno-10-5" href="#__codelineno-10-5"></a><span class="n">machine</span><span class="o">.</span><span class="n">start</span><span class="p">()</span>
+</span><span id="__span-10-6"><a id="__codelineno-10-6" name="__codelineno-10-6" href="#__codelineno-10-6"></a><span class="n">machine</span><span class="o">.</span><span class="n">wait_until_succeeds</span><span class="p">(</span><span class="s2">"cloud-init status --wait"</span><span class="p">)</span>
+</span></code></pre></div>
+<p>SELinux stays enforcing, and commands run as they do from an administrator's
+login. The recipe acts at the first boot only, where it restarts the agent. A
+command that is running then loses its reply: <code>execute()</code> and <code>succeed()</code> raise,
+because it may have run. <code>wait_until_succeeds()</code> tries again. If your
+configuration has a <code>bootcmd</code> of its own, add the recipe's entry to it: YAML
+keeps only one. <code>cloud-init status --wait</code> exits 2, not 0, after an error that
+cloud-init recovered from, so the example would then wait until its timeout: run
+<code>cloud-init status --long</code> to read the error. Do not make SELinux permissive instead: the result would not
+describe the system people use.</p>
 <p><strong>Which packets lie between two beacons.</strong> Every packet <code>from_pcap</code> or a live
 capture returns carries <code>nse_index</code>, its frame's place in the capture (from
 0), the same count as a sighting's <code>index</code>.
 <code>report.between(packets, start, end)</code> returns the packets read after beacon
 <em>start</em> and before beacon <em>end</em>, given as beacons or tokens:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-8-1"><a id="__codelineno-8-1" name="__codelineno-8-1" href="#__codelineno-8-1"></a><span class="n">phase</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">packets</span><span class="p">,</span> <span class="n">opening</span><span class="p">,</span> <span class="n">closing</span><span class="p">)</span>
-</span><span id="__span-8-2"><a id="__codelineno-8-2" name="__codelineno-8-2" href="#__codelineno-8-2"></a><span class="k">if</span> <span class="n">phase</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
-</span><span id="__span-8-3"><a id="__codelineno-8-3" name="__codelineno-8-3" href="#__codelineno-8-3"></a>    <span class="o">...</span>  <span class="c1"># a beacon was not seen, was seen twice, or closing came first</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a><span class="n">phase</span> <span class="o">=</span> <span class="n">report</span><span class="o">.</span><span class="n">between</span><span class="p">(</span><span class="n">packets</span><span class="p">,</span> <span class="n">opening</span><span class="p">,</span> <span class="n">closing</span><span class="p">)</span>
+</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="k">if</span> <span class="n">phase</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+</span><span id="__span-11-3"><a id="__codelineno-11-3" name="__codelineno-11-3" href="#__codelineno-11-3"></a>    <span class="o">...</span>  <span class="c1"># a beacon was not seen, was seen twice, or closing came first</span>
 </span></code></pre></div>
 <p>The order is the capture's, not the timestamps': a packet stamped with the
 same microsecond as a beacon is placed by where it was read. <code>between()</code>
@@ -2025,12 +2128,12 @@ whether any were missed is what <code>window_complete</code> says. A packet with
 NSE's own <code>beacons.send()</code>) is the address it was sent from, and each
 sighting's <code>mac</code> is the source address of the frame as read. To keep only the
 frames that machine sent:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-9-1"><a id="__codelineno-9-1" name="__codelineno-9-1" href="#__codelineno-9-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">scapy.layers.l2</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ether</span>
-</span><span id="__span-9-2"><a id="__codelineno-9-2" name="__codelineno-9-2" href="#__codelineno-9-2"></a>
-</span><span id="__span-9-3"><a id="__codelineno-9-3" name="__codelineno-9-3" href="#__codelineno-9-3"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
-</span><span id="__span-9-4"><a id="__codelineno-9-4" name="__codelineno-9-4" href="#__codelineno-9-4"></a>    <span class="n">path</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">[</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">],</span>
-</span><span id="__span-9-5"><a id="__codelineno-9-5" name="__codelineno-9-5" href="#__codelineno-9-5"></a>    <span class="n">keep</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">Ether</span> <span class="ow">in</span> <span class="n">p</span> <span class="ow">and</span> <span class="n">p</span><span class="p">[</span><span class="n">Ether</span><span class="p">]</span><span class="o">.</span><span class="n">src</span> <span class="o">==</span> <span class="n">start</span><span class="o">.</span><span class="n">mac</span><span class="p">,</span>
-</span><span id="__span-9-6"><a id="__codelineno-9-6" name="__codelineno-9-6" href="#__codelineno-9-6"></a><span class="p">)</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-12-1"><a id="__codelineno-12-1" name="__codelineno-12-1" href="#__codelineno-12-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">scapy.layers.l2</span><span class="w"> </span><span class="kn">import</span> <span class="n">Ether</span>
+</span><span id="__span-12-2"><a id="__codelineno-12-2" name="__codelineno-12-2" href="#__codelineno-12-2"></a>
+</span><span id="__span-12-3"><a id="__codelineno-12-3" name="__codelineno-12-3" href="#__codelineno-12-3"></a><span class="n">report</span><span class="p">,</span> <span class="n">packets</span> <span class="o">=</span> <span class="n">CaptureReport</span><span class="o">.</span><span class="n">from_pcap</span><span class="p">(</span>
+</span><span id="__span-12-4"><a id="__codelineno-12-4" name="__codelineno-12-4" href="#__codelineno-12-4"></a>    <span class="n">path</span><span class="p">,</span> <span class="n">expected_beacons</span><span class="o">=</span><span class="p">[</span><span class="n">start</span><span class="p">,</span> <span class="n">end</span><span class="p">],</span>
+</span><span id="__span-12-5"><a id="__codelineno-12-5" name="__codelineno-12-5" href="#__codelineno-12-5"></a>    <span class="n">keep</span><span class="o">=</span><span class="k">lambda</span> <span class="n">p</span><span class="p">:</span> <span class="n">Ether</span> <span class="ow">in</span> <span class="n">p</span> <span class="ow">and</span> <span class="n">p</span><span class="p">[</span><span class="n">Ether</span><span class="p">]</span><span class="o">.</span><span class="n">src</span> <span class="o">==</span> <span class="n">start</span><span class="o">.</span><span class="n">mac</span><span class="p">,</span>
+</span><span id="__span-12-6"><a id="__codelineno-12-6" name="__codelineno-12-6" href="#__codelineno-12-6"></a><span class="p">)</span>
 </span></code></pre></div>
 <p>A report from an agent older than NSE 2.8.0 has no <code>mac</code>; it is <code>None</code>.</p>
 <hr />
@@ -2053,9 +2156,9 @@ clocks, and which one is real cannot be told.</p>
 <h3 id="agents-as-files">Agents as files</h3>
 <p>Where a command line cannot carry an agent's source (a <code>systemd-run</code> unit, an
 image built ahead of time), write the agents to files and copy them over:</p>
-<div class="language-python highlight"><pre><span></span><code><span id="__span-10-1"><a id="__codelineno-10-1" name="__codelineno-10-1" href="#__codelineno-10-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_agents</span>
-</span><span id="__span-10-2"><a id="__codelineno-10-2" name="__codelineno-10-2" href="#__codelineno-10-2"></a>
-</span><span id="__span-10-3"><a id="__codelineno-10-3" name="__codelineno-10-3" href="#__codelineno-10-3"></a><span class="n">paths</span> <span class="o">=</span> <span class="n">write_agents</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>  <span class="c1"># {"stimulus": .../stimulus-agent.py, "beacon": .../beacon-agent.py}</span>
+<div class="language-python highlight"><pre><span></span><code><span id="__span-13-1"><a id="__codelineno-13-1" name="__codelineno-13-1" href="#__codelineno-13-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">nse.agents</span><span class="w"> </span><span class="kn">import</span> <span class="n">write_agents</span>
+</span><span id="__span-13-2"><a id="__codelineno-13-2" name="__codelineno-13-2" href="#__codelineno-13-2"></a>
+</span><span id="__span-13-3"><a id="__codelineno-13-3" name="__codelineno-13-3" href="#__codelineno-13-3"></a><span class="n">paths</span> <span class="o">=</span> <span class="n">write_agents</span><span class="p">(</span><span class="n">directory</span><span class="p">)</span>  <span class="c1"># {"stimulus": .../stimulus-agent.py, "beacon": .../beacon-agent.py}</span>
 </span></code></pre></div>
 <p>Each runs with its plan as its one argument, <code>python3 -I -S FILE PLAN</code>.
 <code>StimulusStream.agent_plan()</code> returns <code>(plan, stream_id)</code> for a new stream,
@@ -2089,8 +2192,8 @@ agent file of the same NSE version.</p>
 <p>Any other key is an error: the agent prints <code>{"event": "error", ...}</code> and
 exits 1. Its report names the token it used, so only <code>iface</code> and <code>label</code> need
 to be known:</p>
-<div class="language-sh highlight"><pre><span></span><code><span id="__span-11-1"><a id="__codelineno-11-1" name="__codelineno-11-1" href="#__codelineno-11-1"></a>systemd-run<span class="w"> </span>--wait<span class="w"> </span>--pipe<span class="w"> </span>--unit<span class="o">=</span>nse-beacon<span class="w"> </span><span class="se">\</span>
-</span><span id="__span-11-2"><a id="__codelineno-11-2" name="__codelineno-11-2" href="#__codelineno-11-2"></a><span class="w">    </span>python3<span class="w"> </span>-I<span class="w"> </span>-S<span class="w"> </span>/usr/local/lib/nse/beacon-agent.py<span class="w"> </span><span class="s1">'{"iface": "eth0", "label": "phase-1"}'</span>
+<div class="language-sh highlight"><pre><span></span><code><span id="__span-14-1"><a id="__codelineno-14-1" name="__codelineno-14-1" href="#__codelineno-14-1"></a>systemd-run<span class="w"> </span>--wait<span class="w"> </span>--pipe<span class="w"> </span>--unit<span class="o">=</span>nse-beacon<span class="w"> </span><span class="se">\</span>
+</span><span id="__span-14-2"><a id="__codelineno-14-2" name="__codelineno-14-2" href="#__codelineno-14-2"></a><span class="w">    </span>python3<span class="w"> </span>-I<span class="w"> </span>-S<span class="w"> </span>/usr/local/lib/nse/beacon-agent.py<span class="w"> </span><span class="s1">'{"iface": "eth0", "label": "phase-1"}'</span>
 </span></code></pre></div>
 <p>Hand the line it prints to <code>beacons.agent_report()</code>. Give a <code>token</code> where you
 can, and pass it there too: without it, the machine under test chooses the
@@ -2106,7 +2209,9 @@ plus the spread between the beacons' offsets.</p>
   one boot never map another.</li>
 <li><strong>Only between its beacons.</strong> A time before the first or after the last
   beacon of its boot is not extrapolated. With a single beacon, the map covers
-  only that beacon's instant.</li>
+  only that beacon's instant. The one exception is a power-off that closes the
+  window: <code>ClockMap.from_report()</code> then reaches from the last heartbeat to it,
+  with twice the uncertainty.</li>
 <li><strong>Not mappable is <code>None</code>.</strong> <code>clock.to_capture(boot_id, boottime)</code> returns a
   <code>MappedTime</code> (time and uncertainty), or <code>None</code>, never an estimate.</li>
 <li><strong>Unusable beacons are listed.</strong> Beacons without a clock, without a
